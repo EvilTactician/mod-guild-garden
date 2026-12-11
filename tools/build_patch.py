@@ -8,11 +8,9 @@ newest copy of each file the client already loads from your custom patches, keep
 Give every custom patch MPQ, oldest first; the newest copy of each file wins:
 
     python3 tools/build_patch.py --mpq patch-enUS-4.MPQ --mpq patch-enUS-5.MPQ --mpq patch-enUS-6.MPQ \
-        --dbc-dir dbc --out patch-enUS-7.MPQ --sql
+        --out patch-enUS-7.MPQ --sql
 
---dbc-dir is the server's dbc folder, for SpellVisual.dbc, which no custom patch holds.
-
---out writes the patch (Spell.dbc, Item.dbc and SpellVisual.dbc, with the garden's rows appended after
+--out writes the patch (Spell.dbc and Item.dbc, with the garden's rows appended after
 the file's own rows, which keep their order). Run on a patch that already holds the garden's rows, it replaces them
 where they are. --sql rewrites data/sql/db-world/mod_guild_garden_world.sql from the same Spell.dbc.
 
@@ -92,11 +90,9 @@ SEED_DISPLAY = 7287      # Maple Seed
 CAN_DISPLAY = 22198      # Water Bucket
 CAN_CHARGES = 20
 
-# Watering kneels while casting: Pouring Purest Water's visual (3886) plays its kneel when the cast
-# ends, so the garden has its own copy with the kneel moved to the precast slot
-VISUAL_WATER = 952000
-VISUAL_TEMPLATE = 3886
-KIT_KNEEL = 2149
+# Watering kneels while casting: Dawn's Gambit's visual plays only the kneel (kit 2149) as its precast.
+# SpellVisual.dbc itself is left alone, since other patches (Project Reforged) ship their own.
+VISUAL_WATER = 4365
 
 # Spells: copied from Smelting (no target, no tools), then changed
 SPELL_TEMPLATE = 2656
@@ -147,13 +143,9 @@ def storm():
     return ctypes.CDLL(path)
 
 
-def extract_newest(mpqs, name, dest, dbc_dir=None):
+def extract_newest(mpqs, name, dest):
     lib = storm()
     found = None
-    if dbc_dir and os.path.exists(os.path.join(dbc_dir, name)):
-        import shutil
-        shutil.copyfile(os.path.join(dbc_dir, name), dest)
-        found = os.path.join(dbc_dir, name)
     for mpq in mpqs:
         handle = ctypes.c_void_p()
         if not lib.SFileOpenArchive(mpq.encode(), 0, 0x100, ctypes.byref(handle)):
@@ -220,14 +212,6 @@ def spell_rows(spell):
         spell.set(r, 170, spell.add_str(desc))
         rows.append(r)
     return rows
-
-
-def visual_rows(visual):
-    r = bytearray(visual.find(VISUAL_TEMPLATE))
-    visual.set(r, 0, VISUAL_WATER)
-    visual.set(r, 1, KIT_KNEEL)   # precast
-    visual.set(r, 2, 0)           # cast
-    return [r]
 
 
 def item_rows(item):
@@ -401,14 +385,13 @@ def write_sql(spell, rows, path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--mpq', action='append', required=True, help='custom patch MPQ, oldest first (repeat)')
-    ap.add_argument('--dbc-dir', required=True, help="the server's dbc folder, for files no custom patch holds (SpellVisual.dbc)")
     ap.add_argument('--out', help='patch MPQ to write')
     ap.add_argument('--sql', action='store_true', help='rewrite data/sql/db-world/mod_guild_garden_world.sql')
     args = ap.parse_args()
 
     work = tempfile.mkdtemp()
-    for name in ('Spell.dbc', 'Item.dbc', 'SpellVisual.dbc'):
-        extract_newest(args.mpq, name, os.path.join(work, name), args.dbc_dir)
+    for name in ('Spell.dbc', 'Item.dbc'):
+        extract_newest(args.mpq, name, os.path.join(work, name))
 
     spell = Dbc(os.path.join(work, 'Spell.dbc'))
     item = Dbc(os.path.join(work, 'Item.dbc'))
@@ -425,14 +408,9 @@ def main():
             put(spell, r)
         for r in item_rows(item):
             put(item, r)
-        visual = Dbc(os.path.join(work, 'SpellVisual.dbc'))
-        for r in visual_rows(visual):
-            put(visual, r)
         spell.save(os.path.join(work, 'Spell.out'))
         item.save(os.path.join(work, 'Item.out'))
-        visual.save(os.path.join(work, 'SpellVisual.out'))
-        pack(args.out, [(os.path.join(work, 'Spell.out'), 'Spell.dbc'), (os.path.join(work, 'Item.out'), 'Item.dbc'),
-                        (os.path.join(work, 'SpellVisual.out'), 'SpellVisual.dbc')])
+        pack(args.out, [(os.path.join(work, 'Spell.out'), 'Spell.dbc'), (os.path.join(work, 'Item.out'), 'Item.dbc')])
         print('Wrote %s' % args.out)
 
 
