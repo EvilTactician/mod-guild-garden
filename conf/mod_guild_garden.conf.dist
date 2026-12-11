@@ -1,0 +1,90 @@
+[worldserver]
+
+########################################
+# mod-guild-garden
+########################################
+#
+#    GuildGarden.Enable
+#        Description: Turns the guild garden on or off.
+#        Default:     1
+#
+
+GuildGarden.Enable = 1
+
+#
+#    GuildGarden.GrowMinutes.*
+#        Description: Minutes a crop takes to grow without water, by tier.
+#        Default:     Starter 60, Low 120, Mid 240, High 360, Top 480, Outland 720, Northrend 1080
+#
+
+GuildGarden.GrowMinutes.Starter = 60
+GuildGarden.GrowMinutes.Low = 120
+GuildGarden.GrowMinutes.Mid = 240
+GuildGarden.GrowMinutes.High = 360
+GuildGarden.GrowMinutes.Top = 480
+GuildGarden.GrowMinutes.Outland = 720
+GuildGarden.GrowMinutes.Northrend = 1080
+
+#
+#    GuildGarden.WaterHours
+#        Description: Hours a plot stays watered.
+#        Default:     12
+#
+#    GuildGarden.WaterSpeed
+#        Description: How much faster watered crops grow.
+#        Default:     1.5
+#
+#    GuildGarden.WateringCanCharges
+#        Description: Charges in a full Guild Watering Can (one per plot watered).
+#                     New cans come with 20; a refill fills to this number.
+#        Default:     20
+#
+
+GuildGarden.WaterHours = 12
+GuildGarden.WaterSpeed = 1.5
+GuildGarden.WateringCanCharges = 20
+
+#
+#    GuildGarden.SeedChance.World
+#        Description: Percent chance that gathering a herb in the world also gives its seed.
+#        Default:     10
+#
+#    GuildGarden.SeedChance.Harvest
+#        Description: Percent chance that harvesting a garden crop gives a seed back.
+#        Default:     35
+#
+
+GuildGarden.SeedChance.World = 10
+GuildGarden.SeedChance.Harvest = 35
+
+#
+#    GuildGarden.Rank.Plant
+#    GuildGarden.Rank.Tend
+#    GuildGarden.Rank.Harvest
+#        Description: Lowest guild rank allowed to plant, to water and fertilise, and to harvest.
+#                     0 is the Guild Master; 9 allows every rank.
+#        Default:     9
+#
+
+GuildGarden.Rank.Plant = 9
+GuildGarden.Rank.Tend = 9
+GuildGarden.Rank.Harvest = 9
+
+#
+#    GuildGarden.Progression.TBC
+#    GuildGarden.Progression.WotLK
+#        Description: mod-individual-progression stage a player needs for Outland and Northrend
+#                     crops. Ignored without mod-individual-progression.
+#        Default:     8, 13
+#
+
+GuildGarden.Progression.TBC = 8
+GuildGarden.Progression.WotLK = 13
+
+#
+#    GuildGarden.UpdateSeconds
+#        Description: How often a garden with someone at it is checked for crops changing stage.
+#        Default:     30
+#
+
+GuildGarden.UpdateSeconds = 30

@@ -1,0 +1,278 @@
+/*
+ * mod-guild-garden: herb gardens at mod-guildhouse guild houses.
+ */
+
+#include "GuildGarden.h"
+#include "Chat.h"
+#include "CommandScript.h"
+#include "GameObject.h"
+#include "Map.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "SpellScript.h"
+#include "SpellScriptLoader.h"
+
+using namespace Acore::ChatCommands;
+
+class GuildGardenWorld : public WorldScript
+{
+public:
+    GuildGardenWorld() : WorldScript("GuildGardenWorld") { }
+
+    void OnAfterConfigLoad(bool /*reload*/) override
+    {
+        sGuildGarden->LoadConfig();
+    }
+
+    void OnStartup() override
+    {
+        sGuildGarden->LoadData();
+    }
+};
+
+class GuildGardenMap : public AllMapScript
+{
+public:
+    GuildGardenMap() : AllMapScript("GuildGardenMap") { }
+
+    void OnMapUpdate(Map* map, uint32 diff) override
+    {
+        if (map->GetId() == GuildGarden::MAP_ID && !map->Instanceable())
+            sGuildGarden->Update(map, diff);
+    }
+};
+
+class GuildGardenPlayer : public PlayerScript
+{
+public:
+    GuildGardenPlayer() : PlayerScript("GuildGardenPlayer") { }
+
+    void OnPlayerLogin(Player* player) override
+    {
+        if (player->GetZoneId() == GuildGarden::ZONE_ID)
+            sGuildGarden->Visit(player);
+    }
+
+    void OnPlayerUpdateZone(Player* player, uint32 newZone, uint32 /*newArea*/) override
+    {
+        if (newZone == GuildGarden::ZONE_ID)
+            sGuildGarden->Visit(player);
+    }
+};
+
+class GuildGardenLoot : public AllGameObjectScript
+{
+public:
+    GuildGardenLoot() : AllGameObjectScript("GuildGardenLoot") { }
+
+    void OnGameObjectLootStateChanged(GameObject* go, uint32 state, Unit* unit) override
+    {
+        sGuildGarden->OnLootStateChanged(go, state, unit);
+    }
+};
+
+class go_guild_garden_plot : public GameObjectScript
+{
+public:
+    go_guild_garden_plot() : GameObjectScript("go_guild_garden_plot") { }
+
+    bool OnGossipHello(Player* player, GameObject* go) override
+    {
+        return sGuildGarden->PlotGossipHello(player, go);
+    }
+
+    bool OnGossipSelect(Player* player, GameObject* go, uint32 sender, uint32 action) override
+    {
+        return sGuildGarden->PlotGossipSelect(player, go, sender, action);
+    }
+};
+
+class go_guild_garden_crop : public GameObjectScript
+{
+public:
+    go_guild_garden_crop() : GameObjectScript("go_guild_garden_crop") { }
+
+    bool OnGossipHello(Player* player, GameObject* go) override
+    {
+        return sGuildGarden->CropGossipHello(player, go);
+    }
+};
+
+class go_guild_garden_barrel : public GameObjectScript
+{
+public:
+    go_guild_garden_barrel() : GameObjectScript("go_guild_garden_barrel") { }
+
+    bool OnGossipHello(Player* player, GameObject* go) override
+    {
+        return sGuildGarden->BarrelGossipHello(player, go);
+    }
+
+    bool OnGossipSelect(Player* player, GameObject* go, uint32 /*sender*/, uint32 action) override
+    {
+        return sGuildGarden->BarrelGossipSelect(player, go, action);
+    }
+};
+
+// Water this bed / Water the entire garden (also the Guild Watering Can's use)
+class spell_guild_garden_water : public SpellScript
+{
+    PrepareSpellScript(spell_guild_garden_water);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return SPELL_FAILED_DONT_REPORT;
+
+        return sGuildGarden->CanWater(player, GetSpellInfo()->Id, GetCastItem() != nullptr) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        if (Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr)
+            sGuildGarden->Water(player, GetSpellInfo()->Id, GetCastItem() != nullptr);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_guild_garden_water::CheckCast);
+        OnEffectHitTarget += SpellEffectFn(spell_guild_garden_water::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+class spell_guild_garden_refill : public SpellScript
+{
+    PrepareSpellScript(spell_guild_garden_refill);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return SPELL_FAILED_DONT_REPORT;
+
+        return sGuildGarden->CanRefill(player) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        if (Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr)
+            sGuildGarden->Refill(player);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_guild_garden_refill::CheckCast);
+        OnEffectHitTarget += SpellEffectFn(spell_guild_garden_refill::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+class guild_garden_commandscript : public CommandScript
+{
+public:
+    guild_garden_commandscript() : CommandScript("guild_garden_commandscript") { }
+
+    ChatCommandTable GetCommands() const override
+    {
+        static ChatCommandTable bedTable =
+        {
+            { "add",    HandleBedAdd,    SEC_GAMEMASTER, Console::No },
+            { "remove", HandleBedRemove, SEC_GAMEMASTER, Console::No },
+        };
+
+        static ChatCommandTable gardenTable =
+        {
+            { "grow",  HandleGrow,  SEC_GAMEMASTER, Console::No },
+            { "bed",   bedTable },
+            { "plot",  HandlePlot,  SEC_GAMEMASTER, Console::No },
+            { "spawn", HandleSpawn, SEC_GAMEMASTER, Console::No },
+        };
+
+        static ChatCommandTable commandTable =
+        {
+            { "garden", gardenTable },
+        };
+
+        return commandTable;
+    }
+
+    static bool HandleGrow(ChatHandler* handler)
+    {
+        if (!sGuildGarden->GrowAll(handler->GetPlayer()))
+        {
+            handler->SendErrorMessage("Your guild has no garden loaded. Visit your guild house first.");
+            return false;
+        }
+
+        handler->SendSysMessage("Every crop in your guild's garden is now fully grown.");
+        return true;
+    }
+
+    static bool HandleBedAdd(ChatHandler* handler, uint8 bed)
+    {
+        if (!sGuildGarden->SetBed(handler->GetPlayer(), bed, true))
+        {
+            handler->SendErrorMessage("Beds 2 to 6 only, and your guild needs a guild house.");
+            return false;
+        }
+
+        handler->PSendSysMessage("Bed {} added to your guild's garden.", bed);
+        return true;
+    }
+
+    static bool HandleBedRemove(ChatHandler* handler, uint8 bed)
+    {
+        if (!sGuildGarden->SetBed(handler->GetPlayer(), bed, false))
+        {
+            handler->SendErrorMessage("Beds 2 to 6 only, and your guild needs a guild house.");
+            return false;
+        }
+
+        handler->PSendSysMessage("Bed {} removed from your guild's garden.", bed);
+        return true;
+    }
+
+    static bool HandlePlot(ChatHandler* handler, uint32 plotId)
+    {
+        if (!sGuildGarden->MovePlot(handler->GetPlayer(), plotId))
+        {
+            handler->SendErrorMessage("No plot with that number.");
+            return false;
+        }
+
+        handler->PSendSysMessage("Plot {} moved to where you stand.", plotId);
+        return true;
+    }
+
+    static bool HandleSpawn(ChatHandler* handler, std::string what)
+    {
+        uint32 entry = 0;
+        if (what == "botanist")
+            entry = GuildGarden::NPC_BOTANIST;
+        else if (what == "barrel")
+            entry = GuildGarden::GO_RAIN_BARREL;
+        else
+        {
+            handler->SendErrorMessage("Use: .garden spawn botanist|barrel");
+            return false;
+        }
+
+        sGuildGarden->MoveSpawn(handler->GetPlayer(), entry);
+        handler->PSendSysMessage("The {} now stands where you are.", what);
+        return true;
+    }
+};
+
+void AddGuildGardenScripts()
+{
+    new GuildGardenWorld();
+    new GuildGardenMap();
+    new GuildGardenPlayer();
+    new GuildGardenLoot();
+    new go_guild_garden_plot();
+    new go_guild_garden_crop();
+    new go_guild_garden_barrel();
+    RegisterSpellScript(spell_guild_garden_water);
+    RegisterSpellScript(spell_guild_garden_refill);
+    new guild_garden_commandscript();
+}
