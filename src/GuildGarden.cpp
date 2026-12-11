@@ -608,6 +608,11 @@ namespace GuildGarden
                     }
             }
 
+            // Splash on the freshly watered (wet) mound
+            if (garden.splash.erase(plotId))
+                if (GameObject* go = spawn.mound ? map->GetGameObject(spawn.mound) : nullptr)
+                    SendSplash(go);
+
             if (spawn.cropEntry != cropEntry)
             {
                 RemoveObject(map, spawn.crop);
@@ -820,10 +825,13 @@ namespace GuildGarden
 
     void Manager::SendInspect(Player* player, Garden& garden, uint32 plotId)
     {
+        // GMs see the plot number, for .garden plot
+        std::string prefix = player->GetSession()->GetSecurity() >= SEC_GAMEMASTER ? Acore::StringFormat("Plot {}: ", plotId) : "";
+
         auto itr = garden.plots.find(plotId);
         if (itr == garden.plots.end())
         {
-            Tell(player, "This plot is empty.");
+            Tell(player, prefix + "This plot is empty.");
             return;
         }
 
@@ -854,7 +862,7 @@ namespace GuildGarden
                 text += " Needs water.";
         }
 
-        Tell(player, text);
+        Tell(player, prefix + text);
     }
 
     bool Manager::BarrelGossipHello(Player* player, GameObject* go)
@@ -1062,8 +1070,6 @@ namespace GuildGarden
 
         uint32 fromCan = 0;
         uint32 fromSpring = 0;
-        Map* map = player->GetMap();
-
         for (auto& [plotId, state] : garden->plots)
         {
             auto tmpl = _plotTemplates.find(plotId);
@@ -1086,10 +1092,7 @@ namespace GuildGarden
             state.waterUntil = now + _waterSeconds;
             SavePlot(garden->guildId, plotId, state);
 
-            auto spawn = garden->spawns.find(plotId);
-            if (spawn != garden->spawns.end())
-                if (GameObject* go = map->GetGameObject(spawn->second.mound))
-                    SendSplash(go);
+            garden->splash.insert(plotId);
         }
 
         // A cast from the can itself also has the core take one charge afterwards

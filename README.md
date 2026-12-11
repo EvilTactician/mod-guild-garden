@@ -1,9 +1,9 @@
-# Guild Garden 0.1.1
+# Guild Garden 0.1.2
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.1.1-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.1.2-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -55,10 +55,10 @@ The SQL under `data/sql` is applied by the core's database updater.
 
 The garden's spells and items need a client patch. A patch MPQ replaces whole files, so it is built
 from the newest `Spell.dbc` and `Item.dbc` your clients already load from your custom patches. Give
-every custom patch, oldest first:
+every custom patch, oldest first, and the server's `dbc` folder (for `SpellVisual.dbc`):
 
 ```
-python3 tools/build_patch.py --mpq patch-enUS-4.MPQ --mpq patch-enUS-5.MPQ --out patch-enUS-7.MPQ
+python3 tools/build_patch.py --mpq patch-enUS-4.MPQ --mpq patch-enUS-5.MPQ --dbc-dir dbc --out patch-enUS-7.MPQ
 ```
 
 Put the new patch in each client's `Data/enUS` folder, named so it loads after your other custom

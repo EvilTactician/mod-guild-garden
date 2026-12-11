@@ -137,6 +137,7 @@ namespace GuildGarden
         std::map<uint32, PlotState> plots;
         std::map<uint32, PlotSpawn> spawns;
         std::set<ObjectGuid> visitors;
+        std::set<uint32> splash; // plots watered since the last refresh
         ObjectGuid botanist;
         ObjectGuid barrel;
     };
