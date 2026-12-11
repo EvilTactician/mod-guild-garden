@@ -505,7 +505,9 @@ namespace GuildGarden
             return nullptr;
         }
 
+        // Not spawned by default and no respawn delay: visible from the start, and gone for good when deleted
         go->SetSpawnedByDefault(false);
+        go->SetRespawnTime(0);
         if (!map->AddToMap(go))
         {
             delete go;
