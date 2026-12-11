@@ -1,4 +1,4 @@
-# mod-guild-garden 0.1.0
+# Guild Garden 0.1.0
 
 <div align="center">
 
