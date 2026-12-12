@@ -15,3 +15,9 @@ CREATE TABLE IF NOT EXISTS `guild_garden_plot` (
   `water_until` int unsigned NOT NULL DEFAULT 0 COMMENT 'unix time the water runs out',
   PRIMARY KEY (`guild`, `plot`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `guild_garden_discovery` (
+  `guid` int unsigned NOT NULL,
+  `misses` int unsigned NOT NULL DEFAULT 0 COMMENT 'splices since the last discovery, for bad-luck protection',
+  PRIMARY KEY (`guid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

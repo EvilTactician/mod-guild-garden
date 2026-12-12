@@ -193,6 +193,33 @@ class spell_guild_garden_plant : public SpellScript
     }
 };
 
+// Every splicing recipe: progression gate, discovery and the Grafting Knife
+class spell_guild_garden_splice : public SpellScript
+{
+    PrepareSpellScript(spell_guild_garden_splice);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return SPELL_FAILED_DONT_REPORT;
+
+        return sGuildGarden->CanSplice(player, GetSpellInfo()->Id) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+
+    void HandleAfterCast()
+    {
+        if (Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr)
+            sGuildGarden->Spliced(player, GetSpellInfo()->Id);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_guild_garden_splice::CheckCast);
+        AfterCast += SpellCastFn(spell_guild_garden_splice::HandleAfterCast);
+    }
+};
+
 class guild_garden_commandscript : public CommandScript
 {
 public:
@@ -343,5 +370,6 @@ void AddGuildGardenScripts()
     RegisterSpellScript(spell_guild_garden_water);
     RegisterSpellScript(spell_guild_garden_refill);
     RegisterSpellScript(spell_guild_garden_plant);
+    RegisterSpellScript(spell_guild_garden_splice);
     new guild_garden_commandscript();
 }

@@ -23,6 +23,7 @@
 #include "Player.h"
 #include "Random.h"
 #include "ScriptedGossip.h"
+#include "SpellMgr.h"
 #include "TemporarySummon.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
@@ -118,6 +119,11 @@ namespace GuildGarden
         _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
         _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 4000);
         _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 136);
+        _sapChance = sConfigMgr->GetOption<float>("GuildGarden.SapChance", 25.0f);
+        _discoverNext = sConfigMgr->GetOption<float>("GuildGarden.Discovery.Next", 20.0f);
+        _discoverAfter = sConfigMgr->GetOption<float>("GuildGarden.Discovery.After", 8.0f);
+        _discoverGuarantee = sConfigMgr->GetOption<uint32>("GuildGarden.Discovery.Guarantee", 8);
+        _knifeChance = sConfigMgr->GetOption<float>("GuildGarden.GraftingKnifeChance", 15.0f);
         _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 500);
     }
 
@@ -196,6 +202,24 @@ namespace GuildGarden
             } while (result->NextRow());
         }
 
+        _splices.clear();
+        _spliceBySpell.clear();
+        if (QueryResult result = WorldDatabase.Query("SELECT `spell`, `step`, `seed` FROM `guild_garden_splice` ORDER BY `step`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                Splice splice;
+                splice.spell = fields[0].Get<uint32>();
+                splice.step = fields[1].Get<uint32>();
+                splice.seed = fields[2].Get<uint32>();
+                if (!sSpellMgr->GetSpellInfo(splice.spell) || !GetHerbBySeed(splice.seed))
+                    continue;
+                _spliceBySpell[splice.spell] = _splices.size();
+                _splices.push_back(splice);
+            } while (result->NextRow());
+        }
+
         _decor.clear();
         if (QueryResult result = WorldDatabase.Query("SELECT `entry`, `x`, `y`, `z`, `o` FROM `guild_garden_decor` ORDER BY `id`"))
         {
@@ -213,7 +237,7 @@ namespace GuildGarden
             } while (result->NextRow());
         }
 
-        LOG_INFO("module", ">> mod-guild-garden: loaded {} herbs, {} plots and {} decorations.", _herbs.size(), _plotTemplates.size(), _decor.size());
+        LOG_INFO("module", ">> mod-guild-garden: loaded {} herbs, {} plots, {} decorations and {} splicing recipes.", _herbs.size(), _plotTemplates.size(), _decor.size(), _splices.size());
     }
 
     // ---------------------------------------------------------------------
@@ -1145,6 +1169,8 @@ namespace GuildGarden
                 Herb const& herb = _herbs[mature->second];
                 if (roll_chance_f(_seedChanceHarvest))
                     go->loot.AddItem(LootStoreItem(herb.seed, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1));
+                if (roll_chance_f(_sapChance))
+                    go->loot.AddItem(LootStoreItem(ITEM_GARDEN_SAP, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1));
                 return;
             }
 
@@ -1432,6 +1458,90 @@ namespace GuildGarden
             garden.dirty = true;
         }
         return true;
+    }
+
+    // ---------------------------------------------------------------------
+    // Splicing
+    // ---------------------------------------------------------------------
+
+    bool Manager::CanSplice(Player* player, uint32 spellId)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto itr = _spliceBySpell.find(spellId);
+        if (itr == _spliceBySpell.end())
+            return true;
+
+        Herb const* herb = GetHerbBySeed(_splices[itr->second].seed);
+        if (herb && !HasExpansion(player, herb->expansion))
+        {
+            Tell(player, "You don't know how to tend this plant yet.");
+            return false;
+        }
+        return true;
+    }
+
+    void Manager::Spliced(Player* player, uint32 spellId)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto itr = _spliceBySpell.find(spellId);
+        if (itr == _spliceBySpell.end())
+            return;
+
+        // The Grafting Knife may save the Garden Sap
+        if (player->HasItemCount(ITEM_GRAFTING_KNIFE, 1) && roll_chance_f(_knifeChance) && player->AddItem(ITEM_GARDEN_SAP, 1))
+            Tell(player, "Your Grafting Knife saves the Garden Sap.");
+
+        // Discovery: the recipes one and two steps on, if the player doesn't know them and has
+        // reached their expansion
+        std::vector<std::pair<uint32, float>> candidates;
+        for (uint32 ahead = 1; ahead <= 2; ++ahead)
+        {
+            size_t next = itr->second + ahead;
+            if (next >= _splices.size())
+                break;
+
+            Splice const& splice = _splices[next];
+            Herb const* herb = GetHerbBySeed(splice.seed);
+            if (player->HasSpell(splice.spell) || !herb || !HasExpansion(player, herb->expansion))
+                continue;
+            candidates.push_back({ splice.spell, ahead == 1 ? _discoverNext : _discoverAfter });
+        }
+
+        if (candidates.empty())
+            return;
+
+        auto misses = _misses.find(player->GetGUID());
+        if (misses == _misses.end())
+        {
+            uint32 stored = 0;
+            if (QueryResult result = CharacterDatabase.Query("SELECT `misses` FROM `guild_garden_discovery` WHERE `guid` = {}", player->GetGUID().GetCounter()))
+                stored = result->Fetch()[0].Get<uint32>();
+            misses = _misses.emplace(player->GetGUID(), stored).first;
+        }
+
+        uint32 discovered = 0;
+        for (auto const& [spell, chance] : candidates)
+            if (roll_chance_f(chance))
+            {
+                discovered = spell;
+                break;
+            }
+
+        // Bad-luck protection
+        if (!discovered && _discoverGuarantee && misses->second >= _discoverGuarantee)
+            discovered = candidates.front().first;
+
+        misses->second = discovered ? 0 : misses->second + 1;
+        CharacterDatabase.Execute("REPLACE INTO `guild_garden_discovery` (`guid`, `misses`) VALUES ({}, {})", player->GetGUID().GetCounter(), misses->second);
+
+        if (discovered)
+        {
+            player->learnSpell(discovered);
+            if (SpellInfo const* info = sSpellMgr->GetSpellInfo(discovered))
+                Tell(player, Acore::StringFormat("You have discovered a new splicing recipe: {}!", info->SpellName[0]));
+        }
     }
 
     void Manager::PlayKit(GameObject* go, uint32 kit) const

@@ -1,9 +1,9 @@
-# Guild Garden 0.1.11
+# Guild Garden 0.2.0
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.1.11-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.2.0-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -14,7 +14,7 @@ An [AzerothCore](https://www.azerothcore.org/) (WotLK 3.3.5a) module that gives 
 guild house a herb garden. Guild members plant seeds in beds of plots, water them and harvest the
 grown herbs, trading travel for time and tending without replacing open-world gathering.
 
-## What it does (milestone 1)
+## What it does
 
 - **Beds and plots** at the guild house on GM Island: four beds of four plots, plus a pond bed and a
   shaded bed for later. The first bed comes with the house.
@@ -35,8 +35,17 @@ grown herbs, trading travel for time and tending without replacing open-world ga
 - **Guild ranks**: the lowest rank allowed to plant, to water and to harvest is set in the `.conf`.
 - Crops belong to the guild, not to whoever planted them.
 
-Still to come: splicing seeds into new kinds, fertilisers, sprinklers, Pruning Shears and the
-Grafting Knife, Lotus mutations, rare pets and buying beds.
+- **Splicing**: the Guild Botanist sells Botanist's Notes for Seed Splicing (a Herbalism recipe
+  window, like Mining's Smelting) and the first recipe, Mageroyal. Each splice takes two seeds of one
+  herb, one of the next and a Garden Sap, and makes two seeds one step up the chart. Outland and
+  Northrend start with bridge recipes that also take a Mote of Life or Crystallized Life.
+- **Discovery**: every splice has a 20% chance to teach the next recipe on the chart and 8% for the
+  one after; after 8 splices without a discovery the next one always finds one. Recipes from an
+  expansion the player hasn't reached are never discovered or spliced.
+- **Garden Sap** comes from 25% of garden harvests. Carrying a **Grafting Knife** (Blacksmithing
+  200, plans from the Botanist) gives it back 15% of the time.
+
+Still to come: fertilisers, sprinklers, Pruning Shears, Lotus mutations, rare pets and buying beds.
 
 ## Requirements
 

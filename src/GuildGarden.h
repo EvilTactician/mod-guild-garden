@@ -33,6 +33,8 @@ namespace GuildGarden
 
     constexpr uint32 ITEM_WATERING_CAN = 952000;
     constexpr uint32 ITEM_SPRING_WATER = 159;
+    constexpr uint32 ITEM_GARDEN_SAP = 952001;
+    constexpr uint32 ITEM_GRAFTING_KNIFE = 952002;
 
     constexpr uint32 SPELL_WATER_BED = 952002;
     constexpr uint32 SPELL_WATER_GARDEN = 952003;
@@ -188,6 +190,10 @@ namespace GuildGarden
         void Water(Player* player, uint32 spellId, bool fromItem);
         bool CanRefill(Player* player);
         bool CanPlant(Player* player);
+
+        // Splicing
+        bool CanSplice(Player* player, uint32 spellId);
+        void Spliced(Player* player, uint32 spellId);
         void Plant(Player* player);
         void Refill(Player* player);
 
@@ -252,6 +258,16 @@ namespace GuildGarden
         std::unordered_map<ObjectGuid, uint32> _lastSeed; // player -> seed they planted last
         std::unordered_map<ObjectGuid, uint32> _lootGenerated; // herb node -> loot generation time already handled
 
+        struct Splice
+        {
+            uint32 spell = 0;
+            uint32 step = 0;
+            uint32 seed = 0;
+        };
+        std::vector<Splice> _splices;                        // in step order
+        std::unordered_map<uint32, uint32> _spliceBySpell;   // spell -> index in _splices
+        std::unordered_map<ObjectGuid, uint32> _misses;      // player -> splices since the last discovery
+
         uint32 _timer = 0;
 
         // Config
@@ -267,6 +283,11 @@ namespace GuildGarden
         uint32 _updateMs = 30000;
         uint32 _sproutDelayMs = 4000;
         uint32 _waterKit = 136;
+        float _sapChance = 25.0f;
+        float _discoverNext = 20.0f;
+        float _discoverAfter = 8.0f;
+        uint32 _discoverGuarantee = 8;
+        float _knifeChance = 15.0f;
         uint32 _wetDelayMs = 500;
     };
 }

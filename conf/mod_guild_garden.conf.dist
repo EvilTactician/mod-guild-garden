@@ -117,3 +117,38 @@ GuildGarden.SeedlingDelayMs = 4000
 
 GuildGarden.WaterSplashKit = 136
 GuildGarden.WetMoundDelayMs = 500
+
+#
+#    GuildGarden.SapChance
+#        Description: Percent chance that harvesting a garden crop also gives a Garden Sap.
+#        Default:     25
+#
+
+GuildGarden.SapChance = 25
+
+#
+#    GuildGarden.Discovery.Next
+#    GuildGarden.Discovery.After
+#        Description: Percent chance that a splice teaches the next recipe on the chart (one step
+#                     up from the seed just made), and the one after it. Recipes the player knows,
+#                     or whose expansion they haven't reached, are skipped.
+#        Default:     20, 8
+#
+#    GuildGarden.Discovery.Guarantee
+#        Description: After this many splices in a row without a discovery, the next one with a
+#                     recipe left to find always teaches one (0 turns this off).
+#        Default:     8
+#
+
+GuildGarden.Discovery.Next = 20
+GuildGarden.Discovery.After = 8
+GuildGarden.Discovery.Guarantee = 8
+
+#
+#    GuildGarden.GraftingKnifeChance
+#        Description: Percent chance that carrying a Grafting Knife gives the Garden Sap back after
+#                     a splice.
+#        Default:     15
+#
+
+GuildGarden.GraftingKnifeChance = 15

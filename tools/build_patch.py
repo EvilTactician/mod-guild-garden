@@ -10,7 +10,7 @@ Give every custom patch MPQ, oldest first; the newest copy of each file wins:
     python3 tools/build_patch.py --mpq patch-enUS-4.MPQ --mpq patch-enUS-5.MPQ --mpq patch-enUS-6.MPQ \
         --out patch-enUS-7.MPQ --sql
 
---out writes the patch (Spell.dbc and Item.dbc, with the garden's rows appended after
+--out writes the patch (Spell.dbc, Item.dbc and SkillLineAbility.dbc, with the garden's rows appended after
 the file's own rows, which keep their order). Run on a patch that already holds the garden's rows, it replaces them
 where they are. --sql rewrites data/sql/db-world/mod_guild_garden_world.sql from the same Spell.dbc.
 
@@ -20,6 +20,7 @@ Packing needs StormLib (libstorm). Point STORMLIB at it if it isn't next to this
 import argparse
 import ctypes
 import math
+import struct
 import os
 import struct
 import sys
@@ -78,6 +79,70 @@ HERBS = [
 ]
 
 STARTER_SEEDS = ('Peacebloom', 'Silverleaf', 'Earthroot')  # sold by the Botanist
+
+# Splicing, in discovery order: result, 2 of this seed, 1 of this seed, extra reagent (bridges),
+# Herbalism needed (the herb's own gathering skill)
+MOTE_OF_LIFE, CRYSTALLIZED_LIFE = 22575, 37704
+SPLICES = [
+    ('Mageroyal', 'Silverleaf', 'Earthroot', 0, 50),
+    ('Briarthorn', 'Earthroot', 'Mageroyal', 0, 70),
+    ('Bruiseweed', 'Mageroyal', 'Briarthorn', 0, 100),
+    ('Wild Steelbloom', 'Briarthorn', 'Bruiseweed', 0, 115),
+    ('Grave Moss', 'Bruiseweed', 'Wild Steelbloom', 0, 120),
+    ('Kingsblood', 'Wild Steelbloom', 'Grave Moss', 0, 125),
+    ('Liferoot', 'Grave Moss', 'Kingsblood', 0, 150),
+    ('Fadeleaf', 'Kingsblood', 'Liferoot', 0, 160),
+    ('Goldthorn', 'Liferoot', 'Fadeleaf', 0, 170),
+    ("Khadgar's Whisker", 'Fadeleaf', 'Goldthorn', 0, 185),
+    ('Wintersbite', 'Goldthorn', "Khadgar's Whisker", 0, 195),
+    ('Firebloom', "Khadgar's Whisker", 'Wintersbite', 0, 205),
+    ('Purple Lotus', 'Wintersbite', 'Firebloom', 0, 210),
+    ("Arthas' Tears", 'Firebloom', 'Purple Lotus', 0, 220),
+    ('Sungrass', 'Purple Lotus', "Arthas' Tears", 0, 230),
+    ('Blindweed', "Arthas' Tears", 'Sungrass', 0, 235),
+    ('Gromsblood', 'Sungrass', 'Blindweed', 0, 250),
+    ('Golden Sansam', 'Blindweed', 'Gromsblood', 0, 260),
+    ('Dreamfoil', 'Gromsblood', 'Golden Sansam', 0, 270),
+    ('Mountain Silversage', 'Golden Sansam', 'Dreamfoil', 0, 280),
+    ('Plaguebloom', 'Dreamfoil', 'Mountain Silversage', 0, 285),
+    ('Icecap', 'Mountain Silversage', 'Plaguebloom', 0, 290),
+    ('Felweed', 'Plaguebloom', 'Icecap', MOTE_OF_LIFE, 300),
+    ('Dreaming Glory', 'Felweed', 'Icecap', 0, 315),
+    ('Ragveil', 'Felweed', 'Dreaming Glory', 0, 325),
+    ('Terocone', 'Dreaming Glory', 'Ragveil', 0, 325),
+    ('Flame Cap', 'Ragveil', 'Terocone', 0, 335),
+    ('Netherbloom', 'Terocone', 'Flame Cap', 0, 350),
+    ('Nightmare Vine', 'Flame Cap', 'Netherbloom', 0, 365),
+    ('Mana Thistle', 'Netherbloom', 'Nightmare Vine', 0, 375),
+    ('Goldclover', 'Nightmare Vine', 'Mana Thistle', CRYSTALLIZED_LIFE, 350),
+    ('Firethorn', 'Goldclover', 'Mana Thistle', 0, 360),
+    ('Tiger Lily', 'Goldclover', 'Firethorn', 0, 375),
+    ("Talandra's Rose", 'Firethorn', 'Tiger Lily', 0, 385),
+    ("Adder's Tongue", 'Tiger Lily', "Talandra's Rose", 0, 400),
+    ('Lichbloom', "Talandra's Rose", "Adder's Tongue", 0, 425),
+    ('Icethorn', "Adder's Tongue", 'Lichbloom', 0, 435),
+]
+SPLICE_FIRST = 952100          # spell id = SPLICE_FIRST + the result's herb index
+SPLICE_TEMPLATE = 2330         # Minor Healing Potion: a plain craft, no tools
+SPELL_SEED_SPLICING = 952000   # opens the Seed Splicing window (copied from Smelting)
+SKILL_HERBALISM = 182
+
+ITEM_SAP = 952001
+ITEM_KNIFE = 952002
+SAP_DISPLAY = 8283             # Stonetalon Sap
+KNIFE_DISPLAY = 3550           # Pruning Knife
+SPELL_CRAFT_KNIFE = 952010
+KNIFE_TEMPLATE = 2667          # Runed Copper Breastplate: a Blacksmithing craft at an anvil
+SKILL_BLACKSMITHING = 164
+
+# Recipe items the Botanist sells, at the end of his list: item, name, teaches, skill, rank, price,
+# spell needed first
+RECIPE_DISPLAY = 15274
+RECIPES = [
+    (952050, "Botanist's Notes: Seed Splicing", SPELL_SEED_SPLICING, SKILL_HERBALISM, 1, 1000, 0),
+    (952051, "Botanist's Notes: Mageroyal", SPLICE_FIRST + 4, SKILL_HERBALISM, 50, 2500, SPELL_SEED_SPLICING),
+    (952052, 'Plans: Grafting Knife', SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 20000, 0),
+]
 
 SEED_FIRST = 952100      # item entries
 YOUNG_FIRST = 952100     # gameobject entries
@@ -230,6 +295,83 @@ def spell_rows(spell):
         spell.set(r, 136, spell.add_str(name))
         spell.set(r, 170, spell.add_str(desc))
         rows.append(r)
+
+    # Seed Splicing: opens the Herbalism recipe window, as Smelting does Mining's
+    r = bytearray(spell.find(2656))
+    for i in range(136, 204):
+        if i not in (152, 169, 186, 203):
+            spell.set(r, i, 0)
+    spell.set(r, 0, SPELL_SEED_SPLICING)
+    spell.set(r, 133, 39)
+    spell.set(r, 136, spell.add_str('Seed Splicing'))
+    spell.set(r, 170, spell.add_str('Splice herb seeds into new kinds of seeds.'))
+    rows.append(r)
+
+    index = {h[0]: n for n, h in enumerate(HERBS)}
+    template = spell.find(SPLICE_TEMPLATE)
+    for result, a, b, extra, _skill in SPLICES:
+        r = bytearray(template)
+        for i in range(136, 204):
+            if i not in (152, 169, 186, 203):
+                spell.set(r, i, 0)
+        spell.set(r, 0, SPLICE_FIRST + index[result])
+        for i in range(8):
+            spell.set(r, 52 + i, 0)
+            spell.set(r, 60 + i, 0)
+        reagents = [(SEED_FIRST + index[a], 2), (SEED_FIRST + index[b], 1), (ITEM_SAP, 1)]
+        if extra:
+            reagents.append((extra, 1))
+        for i, (item_id, count) in enumerate(reagents):
+            spell.set(r, 52 + i, item_id)
+            spell.set(r, 60 + i, count)
+        spell.set(r, 107, SEED_FIRST + index[result])
+        spell.set(r, 80, 1)             # makes 2 seeds (base points + 1 die side)
+        spell.set(r, 133, 39)
+        spell.set(r, 136, spell.add_str('Splice: ' + result))
+        rows.append(r)
+
+    r = bytearray(spell.find(KNIFE_TEMPLATE))
+    for i in range(136, 204):
+        if i not in (152, 169, 186, 203):
+            spell.set(r, i, 0)
+    spell.set(r, 0, SPELL_CRAFT_KNIFE)
+    for i in range(8):
+        spell.set(r, 52 + i, 0)
+        spell.set(r, 60 + i, 0)
+    for i, (item_id, count) in enumerate([(3860, 2), (4304, 1)]):   # Mithril Bar, Thick Leather
+        spell.set(r, 52 + i, item_id)
+        spell.set(r, 60 + i, count)
+    spell.set(r, 107, ITEM_KNIFE)
+    spell.set(r, 136, spell.add_str('Grafting Knife'))
+    rows.append(r)
+    return rows
+
+
+class SLAStub:
+    """Collects SkillLineAbility values as plain lists, for the SQL."""
+    rs = 14 * 4
+
+    @staticmethod
+    def set(r, i, v):
+        struct.pack_into('<i', r, i * 4, v)
+
+
+def ability_rows(sla):
+    """SkillLineAbility rows: which profession window each recipe shows in."""
+    rows = []
+    index = {h[0]: n for n, h in enumerate(HERBS)}
+
+    def row(spell_id, skill, rank, yellow=0, grey=0):
+        r = bytearray(sla.rs)
+        for i, v in enumerate([spell_id, skill, spell_id, 0, 0, 0, 0, rank, 0, 0, grey, yellow, 0, 0]):
+            sla.set(r, i, v)
+        return r
+
+    rows.append(row(SPELL_SEED_SPLICING, SKILL_HERBALISM, 1))
+    # No skill-ups from splicing: Herbalism rises by gathering
+    for result, _a, _b, _extra, skill in SPLICES:
+        rows.append(row(SPLICE_FIRST + index[result], SKILL_HERBALISM, skill))
+    rows.append(row(SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 215, 235))
     return rows
 
 
@@ -246,6 +388,12 @@ def item_rows(item):
         item.set(r, 1, 7)              # Trade Goods
         item.set(r, 2, 11)             # Other
         item.set(r, 5, SEED_DISPLAY)
+        rows.append(r)
+    for item_id, cls, sub, mat, display in [(ITEM_SAP, 7, 11, -1, SAP_DISPLAY), (ITEM_KNIFE, 15, 4, 1, KNIFE_DISPLAY)] + \
+            [(rec[0], 9, 0, -1, RECIPE_DISPLAY) for rec in RECIPES]:
+        r = bytearray(item.rs)
+        for i, v in enumerate([item_id, cls, sub, -1, mat, display, 0, 0]):
+            item.set(r, i, v)
         rows.append(r)
     return rows
 
@@ -376,10 +524,19 @@ def write_sql(spell, rows, path):
     for n, h in enumerate(HERBS):
         price = 100 if h[0] in STARTER_SEEDS else 0
         items.append('(%d, 7, 11, %s, %d, %d, 1, %d, %d, 5, 0, 20, 0, 0, 0, 0, %s, 2)' % (SEED_FIRST + n, q(h[0] + ' Seed'), SEED_DISPLAY, SEED_QUALITY[h[3]], price, 5, q('Plant it in a guild garden plot.')))
+    items.append('(%d, 7, 11, %s, %d, 1, 1, 0, 10, 10, 0, 20, 0, 0, 0, 0, %s, -1)' % (ITEM_SAP, q('Garden Sap'), SAP_DISPLAY,
+                 q('Drips from a freshly harvested garden crop. Used in splicing and fertiliser.')))
+    items.append('(%d, 15, 4, %s, %d, 2, 1, 0, 500, 40, 0, 1, 0, 0, 0, 0, %s, 1)' % (ITEM_KNIFE, q('Grafting Knife'), KNIFE_DISPLAY,
+                 q('Carried while splicing: a 15% chance to keep the Garden Sap.')))
     w(',\n'.join(items) + ';')
+    w('INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `Material`) VALUES')
+    w(',\n'.join('(%d, 9, 0, %s, %d, 2, 1, %d, %d, 10, 1, 0, %d, %d, %d, 483, 0, -1, %d, 6, -1, -1)' % (rec[0], q(rec[1]), RECIPE_DISPLAY, rec[5], rec[5] // 4, rec[3], rec[4], rec[6], rec[2])
+                  for rec in RECIPES) + ';')
     w('DELETE FROM `item_dbc` WHERE `ID` BETWEEN 952000 AND 952199;')
     w('INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassid`, `Material`, `DisplayInfoID`, `InventoryType`, `SheatheType`) VALUES')
-    w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAY) for n, h in enumerate(HERBS)]) + ';')
+    w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAY) for n, h in enumerate(HERBS)]
+                  + ['(%d, 7, 11, -1, -1, %d, 0, 0)' % (ITEM_SAP, SAP_DISPLAY), '(%d, 15, 4, -1, 1, %d, 0, 0)' % (ITEM_KNIFE, KNIFE_DISPLAY)]
+                  + ['(%d, 9, 0, -1, -1, %d, 0, 0)' % (rec[0], RECIPE_DISPLAY) for rec in RECIPES]) + ';')
     w('')
 
     # Botanist
@@ -391,7 +548,7 @@ def write_sql(spell, rows, path):
     w('SELECT %d, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`, 0 FROM `creature_template_model` WHERE `CreatureID` = 28704;' % NPC_BOTANIST)
     w('DELETE FROM `npc_vendor` WHERE `entry` = %d;' % NPC_BOTANIST)
     w('INSERT INTO `npc_vendor` (`entry`, `slot`, `item`, `maxcount`, `incrtime`, `ExtendedCost`) VALUES')
-    vend = [(ITEM_CAN, 0)] + [(SEED_FIRST + n, 0) for n, h in enumerate(HERBS) if h[0] in STARTER_SEEDS]
+    vend = [(ITEM_CAN, 0)] + [(SEED_FIRST + n, 0) for n, h in enumerate(HERBS) if h[0] in STARTER_SEEDS] + [(rec[0], 0) for rec in RECIPES]
     w(',\n'.join('(%d, %d, %d, 0, 0, 0)' % (NPC_BOTANIST, i, v[0]) for i, v in enumerate(vend)) + ';')
     w('')
 
@@ -403,13 +560,31 @@ def write_sql(spell, rows, path):
     w('')
 
     # Spells
-    w('DELETE FROM `spell_dbc` WHERE `ID` BETWEEN 952000 AND 952099;')
-    w('DELETE FROM `skilllineability_dbc` WHERE `ID` BETWEEN 952000 AND 952099;')
+    w('DELETE FROM `spell_dbc` WHERE `ID` BETWEEN 952000 AND 952299;')
     w('INSERT INTO `spell_dbc` VALUES')
     w(',\n'.join(spell_sql(spell, rows)) + ';')
-    w('DELETE FROM `spell_script_names` WHERE `spell_id` BETWEEN 952000 AND 952099;')
+    w('DELETE FROM `skilllineability_dbc` WHERE `ID` BETWEEN 952000 AND 952299;')
+    w('INSERT INTO `skilllineability_dbc` (`ID`, `SkillLine`, `Spell`, `RaceMask`, `ClassMask`, `ExcludeRace`, `ExcludeClass`, `MinSkillLineRank`, `SupercededBySpell`, `AcquireMethod`, `TrivialSkillLineRankHigh`, `TrivialSkillLineRankLow`, `CharacterPoints_1`, `CharacterPoints_2`) VALUES')
+    sla = ability_rows(SLAStub())
+    w(',\n'.join('(' + ', '.join(str(v) for v in struct.unpack('<14i', bytes(r))) + ')' for r in sla) + ';')
+    w('DELETE FROM `spell_script_names` WHERE `spell_id` BETWEEN 952000 AND 952299;')
     w('INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES')
-    w("(%d, 'spell_guild_garden_water'),\n(%d, 'spell_guild_garden_water'),\n(%d, 'spell_guild_garden_refill'),\n(%d, 'spell_guild_garden_plant');" % (SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL, SPELL_PLANT))
+    names = [(SPELL_WATER_BED, 'spell_guild_garden_water'), (SPELL_WATER_GARDEN, 'spell_guild_garden_water'),
+             (SPELL_REFILL, 'spell_guild_garden_refill'), (SPELL_PLANT, 'spell_guild_garden_plant')]
+    index = {h[0]: n for n, h in enumerate(HERBS)}
+    names += [(SPLICE_FIRST + index[sp[0]], 'spell_guild_garden_splice') for sp in SPLICES]
+    w(',\n'.join("(%d, '%s')" % n for n in names) + ';')
+    w('')
+    w('-- Splicing recipes in discovery order')
+    w('DROP TABLE IF EXISTS `guild_garden_splice`;')
+    w('CREATE TABLE `guild_garden_splice` (')
+    w('  `spell` int unsigned NOT NULL,')
+    w('  `step` int unsigned NOT NULL COMMENT \'order on the chart: discovering looks one and two steps on\',')
+    w('  `seed` int unsigned NOT NULL COMMENT \'seed it makes\',')
+    w('  PRIMARY KEY (`spell`)')
+    w(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
+    w('INSERT INTO `guild_garden_splice` (`spell`, `step`, `seed`) VALUES')
+    w(',\n'.join('(%d, %d, %d)' % (SPLICE_FIRST + index[sp[0]], n + 1, SEED_FIRST + index[sp[0]]) for n, sp in enumerate(SPLICES)) + ';')
 
     with open(path, 'w', newline='\n') as f:
         f.write('\n'.join(L) + '\n')
@@ -424,7 +599,7 @@ def main():
     args = ap.parse_args()
 
     work = tempfile.mkdtemp()
-    for name in ('Spell.dbc', 'Item.dbc'):
+    for name in ('Spell.dbc', 'Item.dbc', 'SkillLineAbility.dbc'):
         extract_newest(args.mpq, name, os.path.join(work, name))
 
     spell = Dbc(os.path.join(work, 'Spell.dbc'))
@@ -436,15 +611,24 @@ def main():
 
     if args.out:
         # Earlier garden rows outside today's set (an old test build) are dropped
-        keep = {r[0] for r in SPELLS}
-        spell.recs = [r for r in spell.recs if not (952000 <= spell.u(r, 0) <= 952099) or spell.u(r, 0) in keep]
+        # Garden rows from an earlier build are replaced; ones no longer made are dropped
+        keep = {spell.u(r, 0) for r in srows}
+        spell.recs = [r for r in spell.recs if not (952000 <= spell.u(r, 0) <= 952299) or spell.u(r, 0) in keep]
         for r in srows:
             put(spell, r)
         for r in item_rows(item):
             put(item, r)
+        sla = Dbc(os.path.join(work, 'SkillLineAbility.dbc'))
+        arows = ability_rows(sla)
+        keep = {sla.u(r, 0) for r in arows}
+        sla.recs = [r for r in sla.recs if not (952000 <= sla.u(r, 0) <= 952299) or sla.u(r, 0) in keep]
+        for r in arows:
+            put(sla, r)
         spell.save(os.path.join(work, 'Spell.out'))
         item.save(os.path.join(work, 'Item.out'))
-        pack(args.out, [(os.path.join(work, 'Spell.out'), 'Spell.dbc'), (os.path.join(work, 'Item.out'), 'Item.dbc')])
+        sla.save(os.path.join(work, 'SkillLineAbility.out'))
+        pack(args.out, [(os.path.join(work, 'Spell.out'), 'Spell.dbc'), (os.path.join(work, 'Item.out'), 'Item.dbc'),
+                        (os.path.join(work, 'SkillLineAbility.out'), 'SkillLineAbility.dbc')])
         print('Wrote %s' % args.out)
 
 
