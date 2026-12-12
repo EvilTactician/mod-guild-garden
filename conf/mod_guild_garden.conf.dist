@@ -26,12 +26,9 @@ GuildGarden.GrowMinutes.Outland = 720
 GuildGarden.GrowMinutes.Northrend = 1080
 
 #
-#    GuildGarden.WaterHours
-#        Description: Hours a plot stays watered.
-#        Default:     12
-#
 #    GuildGarden.WaterSpeed
-#        Description: How much faster watered crops grow.
+#        Description: How much faster watered crops grow. Watering lasts until the plant
+#                     reaches its next stage, so a crop needs at most two waterings.
 #        Default:     1.5
 #
 #    GuildGarden.WateringCanCharges
@@ -40,7 +37,6 @@ GuildGarden.GrowMinutes.Northrend = 1080
 #        Default:     20
 #
 
-GuildGarden.WaterHours = 12
 GuildGarden.WaterSpeed = 1.5
 GuildGarden.WateringCanCharges = 20
 

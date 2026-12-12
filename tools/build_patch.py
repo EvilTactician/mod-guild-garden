@@ -19,6 +19,7 @@ Packing needs StormLib (libstorm). Point STORMLIB at it if it isn't next to this
 
 import argparse
 import ctypes
+import math
 import os
 import struct
 import sys
@@ -86,7 +87,16 @@ NPC_BOTANIST = 952000
 GO_MOUND_DRY, GO_MOUND_WET, GO_SPROUT, GO_BARREL = 952000, 952001, 952002, 952003
 SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL = 952002, 952003, 952004
 
-SEED_DISPLAY = 7287      # Maple Seed
+# Seed icons, one per tier, all from seed items already in the game
+SEED_DISPLAYS = [
+    6371,   # Starter: Dried Seeds
+    1443,   # Low: Ironroot Seeds
+    6417,   # Mid: Maple Seed
+    6376,   # High: Fertile Bulb
+    21149,  # Top: Olemba Seed
+    37414,  # Outland: Nightmare Seed
+    19492,  # Northrend: Seed of Life
+]
 CAN_DISPLAY = 22198      # Water Bucket
 CAN_CHARGES = 20
 
@@ -108,22 +118,32 @@ BED_AREA = ((16268.06, 16298.36, 14.99), (16285.24, 16317.02, 12.41))
 POND = (16195.87, 16220.31, -1.28, 2.531)
 SHADED = (16302.77, 16245.79, 24.86, 5.272)
 BOTANIST = (16272.45, 16327.31, 13.61, 5.025)
+DECOR = [
+    (186615, 16269.144, 16322.167, 14.022),   # Water Buckets, by the Rain Barrel
+    (180651, 16267.125, 16301.610, 14.825),   # Shovel
+    (161752, 16267.328, 16302.478, 14.726),   # Tool Bucket
+    (24538, 16271.544, 16328.334, 13.471),    # Wooden Bench
+    (180768, 16270.579, 16328.768, 13.394),   # Lantern
+]
 BARREL = (16269.55, 16324.90, 13.81, 4.943)
 PLOT_SPACING = 3.0
 BED_SPACING = 4.5
-PLOT_ORIENTATION = 0.218
+PLOT_ORIENTATION = 6.217   # along the lodge wall: rows run this way, and every mound faces it
 YOUNG_SCALE = 0.4         # young plants, against the herb's size in the world
 
 
 def plots():
     (x1, y1, z1), (x2, y2, z2) = BED_AREA
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    ca, sa = math.cos(PLOT_ORIENTATION), math.sin(PLOT_ORIENTATION)
     out = []
     pid = 1
     for bed in range(4):
-        y = cy + (bed - 1.5) * BED_SPACING
+        across = (bed - 1.5) * BED_SPACING           # away from the wall
         for p in range(4):
-            x = cx + (p - 1.5) * PLOT_SPACING
+            along = (p - 1.5) * PLOT_SPACING         # along the wall
+            x = cx + along * ca - across * sa
+            y = cy + along * sa + across * ca
             t = (y - y1) / (y2 - y1)
             out.append((pid, bed + 1, x, y, z1 + (z2 - z1) * t, PLOT_ORIENTATION))
             pid += 1
@@ -221,12 +241,12 @@ def item_rows(item):
     for i, v in enumerate([ITEM_CAN, 0, 8, -1, 1, CAN_DISPLAY, 0, 0]):
         item.set(r, i, v)
     rows.append(r)
-    for n in range(len(HERBS)):
+    for n, h in enumerate(HERBS):
         r = bytearray(seed)
         item.set(r, 0, SEED_FIRST + n)
         item.set(r, 1, 7)              # Trade Goods
         item.set(r, 2, 11)             # Other
-        item.set(r, 5, SEED_DISPLAY)
+        item.set(r, 5, SEED_DISPLAYS[h[3]])
         rows.append(r)
     return rows
 
@@ -299,6 +319,16 @@ def write_sql(spell, rows, path):
     w(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
     w('')
 
+    w('CREATE TABLE IF NOT EXISTS `guild_garden_decor` (')
+    w('  `id` int unsigned NOT NULL,')
+    w("  `entry` int unsigned NOT NULL COMMENT 'gameobject_template entry',")
+    w('  `x` float NOT NULL,')
+    w('  `y` float NOT NULL,')
+    w('  `z` float NOT NULL,')
+    w('  `o` float NOT NULL,')
+    w('  PRIMARY KEY (`id`)')
+    w(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
+    w('')
     w('DELETE FROM `guild_garden_herb`;')
     w('INSERT INTO `guild_garden_herb` (`seed`, `herb`, `young_entry`, `mature_entry`, `tier`, `expansion`, `bed_type`, `name`) VALUES')
     w(',\n'.join('(%d, %d, %d, %d, %d, %d, %d, %s)' % (SEED_FIRST + n, h[1], YOUNG_FIRST + n, MATURE_FIRST + n, h[3], h[4], h[5], q(h[0]))
@@ -310,6 +340,8 @@ def write_sql(spell, rows, path):
     w('INSERT IGNORE INTO `guild_garden_spawn` (`entry`, `x`, `y`, `z`, `o`) VALUES')
     w('(%d, %.2f, %.2f, %.2f, %.3f),' % ((NPC_BOTANIST,) + BOTANIST))
     w('(%d, %.2f, %.2f, %.2f, %.3f);' % ((GO_BARREL,) + BARREL))
+    w('INSERT IGNORE INTO `guild_garden_decor` (`id`, `entry`, `x`, `y`, `z`, `o`) VALUES')
+    w(',\n'.join('(%d, %d, %.3f, %.3f, %.3f, %.3f)' % ((i + 1,) + d + (PLOT_ORIENTATION,)) for i, d in enumerate(DECOR)) + ';')
     w('')
 
     # Objects
@@ -341,11 +373,11 @@ def write_sql(spell, rows, path):
              q('Waters your guild garden. Refill it at the rain barrel beside the garden.'))]
     for n, h in enumerate(HERBS):
         price = 100 if h[0] in STARTER_SEEDS else 0
-        items.append('(%d, 7, 11, %s, %d, 1, 1, %d, %d, 5, 0, 20, 0, 0, 0, 0, %s, 2)' % (SEED_FIRST + n, q(h[0] + ' Seed'), SEED_DISPLAY, price, 5, q('Plant it in a guild garden plot.')))
+        items.append('(%d, 7, 11, %s, %d, 1, 1, %d, %d, 5, 0, 20, 0, 0, 0, 0, %s, 2)' % (SEED_FIRST + n, q(h[0] + ' Seed'), SEED_DISPLAYS[h[3]], price, 5, q('Plant it in a guild garden plot.')))
     w(',\n'.join(items) + ';')
     w('DELETE FROM `item_dbc` WHERE `ID` BETWEEN 952000 AND 952199;')
     w('INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassid`, `Material`, `DisplayInfoID`, `InventoryType`, `SheatheType`) VALUES')
-    w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAY) for n in range(len(HERBS))]) + ';')
+    w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAYS[h[3]]) for n, h in enumerate(HERBS)]) + ';')
     w('')
 
     # Botanist

@@ -37,7 +37,8 @@ namespace GuildGarden
     constexpr uint32 SPELL_WATER_GARDEN = 952003;
     constexpr uint32 SPELL_REFILL_CAN = 952004;
 
-    constexpr uint32 KIT_SPLASH = 11748;
+    constexpr uint32 KIT_SPROUT = 11748;     // a sprout springs up, played as a seed is planted
+    constexpr uint32 SPROUT_DELAY_MS = 2000; // the seedling appears as the effect ends
     constexpr uint32 NPC_TEXT_PLOT = 952000;
     constexpr uint32 NPC_TEXT_BARREL = 952001;
 
@@ -109,12 +110,21 @@ namespace GuildGarden
         bool set = false;
     };
 
+    struct DecorTemplate
+    {
+        uint32 entry = 0;
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+        float o = 0.0f;
+    };
+
     struct PlotState
     {
         uint32 seed = 0;        // seed item, 0 = empty
         double progress = 0.0;  // growth seconds so far
         uint32 updatedAt = 0;   // unix time progress was worked out at
-        uint32 waterUntil = 0;  // unix time the water runs out
+        uint32 waterUntil = 0;  // unix time the water runs out (when the plant reaches its next stage)
     };
 
     struct PlotSpawn
@@ -137,9 +147,10 @@ namespace GuildGarden
         std::map<uint32, PlotState> plots;
         std::map<uint32, PlotSpawn> spawns;
         std::set<ObjectGuid> visitors;
-        std::set<uint32> splash; // plots watered since the last refresh
+        std::map<uint32, uint64> sproutAt; // planted plot -> game time (ms) its seedling appears
         ObjectGuid botanist;
         ObjectGuid barrel;
+        std::vector<ObjectGuid> decor;
     };
 
     class Manager
@@ -209,7 +220,7 @@ namespace GuildGarden
         GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground);
 
         void SendInspect(Player* player, Garden& garden, uint32 plotId);
-        void SendSplash(GameObject* go) const;
+        void PlayKit(GameObject* go, uint32 kit) const;
 
         std::recursive_mutex _lock;
 
@@ -219,6 +230,7 @@ namespace GuildGarden
         std::unordered_map<uint32, uint32> _herbByMature; // mature entry -> herb index
         std::map<uint32, PlotTemplate> _plotTemplates;
         std::map<uint32, SpawnTemplate> _spawnTemplates; // creature or object entry -> position
+        std::vector<DecorTemplate> _decor;
 
         std::unordered_map<uint32, Garden> _gardens;
         std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _objects; // spawned object -> guild, plot
@@ -230,7 +242,6 @@ namespace GuildGarden
         // Config
         bool _enabled = true;
         uint32 _growMinutes[7] = { 60, 120, 240, 360, 480, 720, 1080 };
-        uint32 _waterSeconds = 12 * 3600;
         float _waterSpeed = 1.5f;
         uint32 _canCharges = 20;
         float _seedChanceWorld = 10.0f;

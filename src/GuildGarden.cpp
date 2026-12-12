@@ -104,7 +104,6 @@ namespace GuildGarden
         for (uint8 i = 0; i < 7; ++i)
             _growMinutes[i] = std::max<uint32>(1, sConfigMgr->GetOption<uint32>(Acore::StringFormat("GuildGarden.GrowMinutes.{}", tiers[i]), defaults[i]));
 
-        _waterSeconds = sConfigMgr->GetOption<uint32>("GuildGarden.WaterHours", 12) * 3600;
         _waterSpeed = std::max(1.0f, sConfigMgr->GetOption<float>("GuildGarden.WaterSpeed", 1.5f));
         _canCharges = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("GuildGarden.WateringCanCharges", 20));
         _seedChanceWorld = sConfigMgr->GetOption<float>("GuildGarden.SeedChance.World", 10.0f);
@@ -191,7 +190,24 @@ namespace GuildGarden
             } while (result->NextRow());
         }
 
-        LOG_INFO("module", ">> mod-guild-garden: loaded {} herbs and {} plots.", _herbs.size(), _plotTemplates.size());
+        _decor.clear();
+        if (QueryResult result = WorldDatabase.Query("SELECT `entry`, `x`, `y`, `z`, `o` FROM `guild_garden_decor` ORDER BY `id`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                DecorTemplate decor;
+                decor.entry = fields[0].Get<uint32>();
+                decor.x = fields[1].Get<float>();
+                decor.y = fields[2].Get<float>();
+                decor.z = fields[3].Get<float>();
+                decor.o = fields[4].Get<float>();
+                if (sObjectMgr->GetGameObjectTemplate(decor.entry))
+                    _decor.push_back(decor);
+            } while (result->NextRow());
+        }
+
+        LOG_INFO("module", ">> mod-guild-garden: loaded {} herbs, {} plots and {} decorations.", _herbs.size(), _plotTemplates.size(), _decor.size());
     }
 
     // ---------------------------------------------------------------------
@@ -479,8 +495,8 @@ namespace GuildGarden
 
             if (full || garden.dirty || !garden.spawned)
             {
+                garden.dirty = false; // Refresh may set it again
                 Refresh(garden, map);
-                garden.dirty = false;
             }
         }
     }
@@ -548,12 +564,16 @@ namespace GuildGarden
         garden.spawns.clear();
         RemoveObject(map, garden.botanist);
         RemoveObject(map, garden.barrel);
+        for (ObjectGuid& guid : garden.decor)
+            RemoveObject(map, guid);
+        garden.decor.clear();
         garden.spawned = false;
     }
 
     void Manager::Refresh(Garden& garden, Map* map)
     {
         uint32 now = GameTime::GetGameTime().count();
+        uint64 nowMs = GameTime::GetGameTimeMS().count();
 
         if (!garden.spawned)
             Despawn(garden, map); // clears objects left in an old phase
@@ -608,10 +628,18 @@ namespace GuildGarden
                     }
             }
 
-            // Splash on the freshly watered (wet) mound
-            if (garden.splash.erase(plotId))
-                if (GameObject* go = spawn.mound ? map->GetGameObject(spawn.mound) : nullptr)
-                    SendSplash(go);
+            // A freshly planted seedling appears as the sprouting effect ends
+            auto sprout = garden.sproutAt.find(plotId);
+            if (sprout != garden.sproutAt.end())
+            {
+                if (sprout->second > nowMs && cropEntry == GO_SPROUT)
+                {
+                    cropEntry = 0;
+                    garden.dirty = true; // look again on the next update
+                }
+                else
+                    garden.sproutAt.erase(sprout);
+            }
 
             if (spawn.cropEntry != cropEntry)
             {
@@ -646,6 +674,24 @@ namespace GuildGarden
                     garden.barrel = go->GetGUID();
                     _objects[garden.barrel] = { garden.guildId, 0 };
                 }
+        }
+
+        // Decorations
+        if (garden.decor.size() != _decor.size())
+        {
+            for (ObjectGuid& guid : garden.decor)
+                RemoveObject(map, guid);
+            garden.decor.assign(_decor.size(), ObjectGuid::Empty);
+        }
+        for (size_t i = 0; i < _decor.size(); ++i)
+        {
+            if (garden.decor[i] && map->GetGameObject(garden.decor[i]))
+                continue;
+
+            DecorTemplate const& decor = _decor[i];
+            garden.decor[i].Clear();
+            if (GameObject* go = SpawnObject(map, decor.entry, garden.phase, decor.x, decor.y, decor.z, decor.o, false))
+                garden.decor[i] = go->GetGUID();
         }
 
         // Botanist
@@ -810,6 +856,12 @@ namespace GuildGarden
                 garden->plots[plotId] = state;
                 SavePlot(garden->guildId, plotId, state);
                 ++planted;
+
+                garden->sproutAt[plotId] = GameTime::GetGameTimeMS().count() + SPROUT_DELAY_MS;
+                auto spawn = garden->spawns.find(plotId);
+                if (spawn != garden->spawns.end())
+                    if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
+                        PlayKit(mound, KIT_SPROUT);
             }
 
             if (planted)
@@ -1089,10 +1141,11 @@ namespace GuildGarden
             else
                 break;
 
-            state.waterUntil = now + _waterSeconds;
+            // Watered until the plant reaches its next stage
+            double total = GrowSeconds(*GetHerbBySeed(state.seed));
+            double target = GetStage(state) == STAGE_SPROUT ? total * 0.5 : total;
+            state.waterUntil = now + uint32(std::ceil((target - state.progress) / _waterSpeed)) + 1;
             SavePlot(garden->guildId, plotId, state);
-
-            garden->splash.insert(plotId);
         }
 
         // A cast from the can itself also has the core take one charge afterwards
@@ -1144,11 +1197,11 @@ namespace GuildGarden
         }
     }
 
-    void Manager::SendSplash(GameObject* go) const
+    void Manager::PlayKit(GameObject* go, uint32 kit) const
     {
         WorldPacket data(SMSG_PLAY_SPELL_VISUAL, 8 + 4);
         data << go->GetGUID();
-        data << uint32(KIT_SPLASH);
+        data << uint32(kit);
         go->SendMessageToSet(&data, true);
     }
 
