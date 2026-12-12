@@ -57,9 +57,19 @@ GuildGarden.SeedChance.Harvest = 35
 #    GuildGarden.Rank.Plant
 #    GuildGarden.Rank.Tend
 #    GuildGarden.Rank.Harvest
-#        Description: Lowest guild rank allowed to plant, to water and fertilise, and to harvest.
-#                     0 is the Guild Master; 9 allows every rank.
-#        Default:     9
+#        Description: The lowest guild rank allowed to plant, to tend (water and fertilise), and
+#                     to harvest. Ranks are numbered by their place in the guild's rank list, from
+#                     the top. A guild has 5 to 10 ranks; these are the default ones, which guilds
+#                     can rename:
+#                         0 - Guild Master
+#                         1 - Officer
+#                         2 - Veteran
+#                         3 - Member
+#                         4 - Initiate
+#                         5-9 - any ranks a guild adds below Initiate
+#                     A player may act at this rank or any rank above it. For example, 3 lets
+#                     Members, Veterans, Officers and the Guild Master plant; 9 lets everyone.
+#        Default:     9 (everyone)
 #
 
 GuildGarden.Rank.Plant = 9

@@ -86,13 +86,13 @@ GROWING_FIRST = 952300   # gameobject entries
 ITEM_CAN = 952000
 NPC_BOTANIST = 952000
 GO_MOUND_DRY, GO_MOUND_WET, GO_SPROUT, GO_BARREL = 952000, 952001, 952002, 952003
-SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL = 952002, 952003, 952004
+SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL, SPELL_PLANT = 952002, 952003, 952004, 952005
 
 SEED_DISPLAY = 7287      # the acorn every seed in the game uses (Maple Seed)
 CAN_DISPLAY = 22198      # Water Bucket
 CAN_CHARGES = 20
 
-# Watering kneels while casting: Dawn's Gambit's visual plays only the kneel (kit 2149) as its precast.
+# Watering and planting kneel while casting: Dawn's Gambit's visual plays only the kneel (kit 2149) as its precast.
 # SpellVisual.dbc itself is left alone, since other patches (Project Reforged) ship their own.
 VISUAL_WATER = 4365
 
@@ -103,6 +103,7 @@ SPELLS = [
     (SPELL_WATER_BED, 'Water Garden Bed', 'Water one bed of your guild garden.', 20, VISUAL_WATER, 2820),       # 2.5 s, kneels
     (SPELL_WATER_GARDEN, 'Water Guild Garden', 'Water every plot in your guild garden that needs it.', 6, VISUAL_WATER, 2820),  # 5 s
     (SPELL_REFILL, 'Refill Watering Can', 'Refill your Guild Watering Can.', 16, 12483, 2820),        # 1.5 s
+    (SPELL_PLANT, 'Plant Seeds', 'Plant seeds in one bed of your guild garden.', 20, VISUAL_WATER, 2820),  # 2.5 s, kneels
 ]
 
 # Plot layout on GM Island: four beds of four plots in the bed area, then the pond and shaded beds
@@ -407,7 +408,7 @@ def write_sql(spell, rows, path):
     w(',\n'.join(spell_sql(spell, rows)) + ';')
     w('DELETE FROM `spell_script_names` WHERE `spell_id` BETWEEN 952000 AND 952099;')
     w('INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES')
-    w("(%d, 'spell_guild_garden_water'),\n(%d, 'spell_guild_garden_water'),\n(%d, 'spell_guild_garden_refill');" % (SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL))
+    w("(%d, 'spell_guild_garden_water'),\n(%d, 'spell_guild_garden_water'),\n(%d, 'spell_guild_garden_refill'),\n(%d, 'spell_guild_garden_plant');" % (SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL, SPELL_PLANT))
 
     with open(path, 'w', newline='\n') as f:
         f.write('\n'.join(L) + '\n')

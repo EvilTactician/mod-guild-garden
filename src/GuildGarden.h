@@ -36,6 +36,7 @@ namespace GuildGarden
     constexpr uint32 SPELL_WATER_BED = 952002;
     constexpr uint32 SPELL_WATER_GARDEN = 952003;
     constexpr uint32 SPELL_REFILL_CAN = 952004;
+    constexpr uint32 SPELL_PLANT = 952005;
 
     constexpr uint32 NPC_TEXT_PLOT = 952000;
     constexpr uint32 NPC_TEXT_BARREL = 952001;
@@ -181,6 +182,8 @@ namespace GuildGarden
         bool CanWater(Player* player, uint32 spellId, bool fromItem);
         void Water(Player* player, uint32 spellId, bool fromItem);
         bool CanRefill(Player* player);
+        bool CanPlant(Player* player);
+        void Plant(Player* player);
         void Refill(Player* player);
 
         // GM commands
@@ -235,6 +238,7 @@ namespace GuildGarden
         std::unordered_map<uint32, Garden> _gardens;
         std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _objects; // spawned object -> guild, plot
         std::unordered_map<ObjectGuid, uint32> _pendingBed;  // player -> bed to water
+        std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _pendingPlant; // player -> bed, herb index
         std::unordered_map<ObjectGuid, uint32> _lootGenerated; // herb node -> loot generation time already handled
 
         uint32 _timer = 0;

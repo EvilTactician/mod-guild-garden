@@ -167,6 +167,32 @@ class spell_guild_garden_refill : public SpellScript
     }
 };
 
+class spell_guild_garden_plant : public SpellScript
+{
+    PrepareSpellScript(spell_guild_garden_plant);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return SPELL_FAILED_DONT_REPORT;
+
+        return sGuildGarden->CanPlant(player) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        if (Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr)
+            sGuildGarden->Plant(player);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_guild_garden_plant::CheckCast);
+        OnEffectHitTarget += SpellEffectFn(spell_guild_garden_plant::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
 class guild_garden_commandscript : public CommandScript
 {
 public:
@@ -287,5 +313,6 @@ void AddGuildGardenScripts()
     new go_guild_garden_barrel();
     RegisterSpellScript(spell_guild_garden_water);
     RegisterSpellScript(spell_guild_garden_refill);
+    RegisterSpellScript(spell_guild_garden_plant);
     new guild_garden_commandscript();
 }

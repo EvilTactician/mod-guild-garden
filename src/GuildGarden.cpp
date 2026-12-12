@@ -816,7 +816,6 @@ namespace GuildGarden
             return true;
 
         uint8 bed = tmpl->second.bed;
-        uint32 now = GameTime::GetGameTime().count();
 
         if (action == ACTION_INSPECT)
         {
@@ -833,74 +832,127 @@ namespace GuildGarden
 
         if (action >= ACTION_PLANT_BASE && action < ACTION_PLANT_BASE + _herbs.size())
         {
-            if (!HasPermission(player, PERM_PLANT))
-            {
-                Tell(player, "Your guild rank can't plant in the garden.");
-                return true;
-            }
-
-            Herb const& herb = _herbs[action - ACTION_PLANT_BASE];
-            if (herb.bedType != GetBedType(bed))
-            {
-                Tell(player, Acore::StringFormat("{} doesn't grow in this bed.", herb.name));
-                return true;
-            }
-
-            if (!HasExpansion(player, herb.expansion))
-            {
-                Tell(player, "You don't know how to tend this plant yet.");
-                return true;
-            }
-
-            if (player->GetSkillValue(SKILL_HERBALISM) < herb.reqSkill)
-            {
-                Tell(player, Acore::StringFormat("You need {} Herbalism to grow {}.", herb.reqSkill, herb.name));
-                return true;
-            }
-
-            uint32 planted = 0;
-            for (auto const& [plotId, plot] : _plotTemplates)
-            {
-                if (plot.bed != bed || garden->plots.count(plotId))
-                    continue;
-                if (!player->HasItemCount(herb.seed, 1))
-                    break;
-
-                player->DestroyItemCount(herb.seed, 1, true);
-
-                PlotState state;
-                state.seed = herb.seed;
-                state.updatedAt = now;
-                garden->plots[plotId] = state;
-                SavePlot(garden->guildId, plotId, state);
-                ++planted;
-
-                // The dry mound's despawn animation is a sprout springing up: replace the mound with
-                // that animation (a fresh one appears in its place), and show the seedling as it ends
-                garden->sproutAt[plotId] = GameTime::GetGameTimeMS().count() + _sproutDelayMs;
-                auto spawn = garden->spawns.find(plotId);
-                if (spawn != garden->spawns.end() && spawn->second.mound)
-                {
-                    if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
-                    {
-                        _objects.erase(mound->GetGUID());
-                        mound->SetRespawnTime(0);
-                        mound->Delete();
-                    }
-                    spawn->second.mound.Clear();
-                    spawn->second.moundEntry = 0;
-                }
-            }
-
-            if (planted)
-            {
-                Tell(player, Acore::StringFormat("You plant {} {} Seed{}.", planted, herb.name, planted > 1 ? "s" : ""));
-                garden->dirty = true;
-            }
+            // Planting is a short cast (kneeling); the seeds go in when it finishes
+            _pendingPlant[player->GetGUID()] = { bed, action - ACTION_PLANT_BASE };
+            player->CastSpell(player, SPELL_PLANT, false);
             return true;
         }
 
         return true;
+    }
+
+    bool Manager::CanPlant(Player* player)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto pending = _pendingPlant.find(player->GetGUID());
+        if (pending == _pendingPlant.end())
+            return false;
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+        {
+            Tell(player, "You can only plant in your guild's garden, at your guild house.");
+            return false;
+        }
+
+        if (!HasPermission(player, PERM_PLANT))
+        {
+            Tell(player, "Your guild rank can't plant in the garden.");
+            return false;
+        }
+
+        uint8 bed = uint8(pending->second.first);
+        Herb const& herb = _herbs[pending->second.second];
+        if (herb.bedType != GetBedType(bed))
+        {
+            Tell(player, Acore::StringFormat("{} doesn't grow in this bed.", herb.name));
+            return false;
+        }
+
+        if (!HasExpansion(player, herb.expansion))
+        {
+            Tell(player, "You don't know how to tend this plant yet.");
+            return false;
+        }
+
+        if (player->GetSkillValue(SKILL_HERBALISM) < herb.reqSkill)
+        {
+            Tell(player, Acore::StringFormat("You need {} Herbalism to grow {}.", herb.reqSkill, herb.name));
+            return false;
+        }
+
+        if (!player->HasItemCount(herb.seed, 1))
+        {
+            Tell(player, Acore::StringFormat("You have no {} Seeds.", herb.name));
+            return false;
+        }
+
+        if (!CountEmpty(*garden, bed))
+        {
+            Tell(player, "This bed is already planted.");
+            return false;
+        }
+
+        return true;
+    }
+
+    void Manager::Plant(Player* player)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto pending = _pendingPlant.find(player->GetGUID());
+        if (pending == _pendingPlant.end())
+            return;
+
+        uint8 bed = uint8(pending->second.first);
+        Herb const& herb = _herbs[pending->second.second];
+        _pendingPlant.erase(pending);
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+            return;
+
+        uint32 now = GameTime::GetGameTime().count();
+        uint32 planted = 0;
+        for (auto const& [plotId, plot] : _plotTemplates)
+        {
+            if (plot.bed != bed || garden->plots.count(plotId))
+                continue;
+            if (!player->HasItemCount(herb.seed, 1))
+                break;
+
+            player->DestroyItemCount(herb.seed, 1, true);
+
+            PlotState state;
+            state.seed = herb.seed;
+            state.updatedAt = now;
+            garden->plots[plotId] = state;
+            SavePlot(garden->guildId, plotId, state);
+            ++planted;
+
+            // The dry mound's despawn animation is a sprout springing up: replace the mound with
+            // that animation (a fresh one appears in its place), and show the seedling as it ends
+            garden->sproutAt[plotId] = GameTime::GetGameTimeMS().count() + _sproutDelayMs;
+            auto spawn = garden->spawns.find(plotId);
+            if (spawn != garden->spawns.end() && spawn->second.mound)
+            {
+                if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
+                {
+                    _objects.erase(mound->GetGUID());
+                    mound->SetRespawnTime(0);
+                    mound->Delete();
+                }
+                spawn->second.mound.Clear();
+                spawn->second.moundEntry = 0;
+            }
+        }
+
+        if (planted)
+        {
+            Tell(player, Acore::StringFormat("You plant {} {} Seed{}.", planted, herb.name, planted > 1 ? "s" : ""));
+            garden->dirty = true;
+        }
     }
 
     void Manager::SendInspect(Player* player, Garden& garden, uint32 plotId)
