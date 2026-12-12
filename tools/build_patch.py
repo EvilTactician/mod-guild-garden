@@ -87,16 +87,7 @@ NPC_BOTANIST = 952000
 GO_MOUND_DRY, GO_MOUND_WET, GO_SPROUT, GO_BARREL = 952000, 952001, 952002, 952003
 SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL = 952002, 952003, 952004
 
-# Seed icons, one per tier, all from seed items already in the game
-SEED_DISPLAYS = [
-    6371,   # Starter: Dried Seeds
-    1443,   # Low: Ironroot Seeds
-    6417,   # Mid: Maple Seed
-    6376,   # High: Fertile Bulb
-    21149,  # Top: Olemba Seed
-    37414,  # Outland: Nightmare Seed
-    19492,  # Northrend: Seed of Life
-]
+SEED_DISPLAY = 7287      # the acorn every seed in the game uses (Maple Seed)
 CAN_DISPLAY = 22198      # Water Bucket
 CAN_CHARGES = 20
 
@@ -246,7 +237,7 @@ def item_rows(item):
         item.set(r, 0, SEED_FIRST + n)
         item.set(r, 1, 7)              # Trade Goods
         item.set(r, 2, 11)             # Other
-        item.set(r, 5, SEED_DISPLAYS[h[3]])
+        item.set(r, 5, SEED_DISPLAY)
         rows.append(r)
     return rows
 
@@ -373,11 +364,11 @@ def write_sql(spell, rows, path):
              q('Waters your guild garden. Refill it at the rain barrel beside the garden.'))]
     for n, h in enumerate(HERBS):
         price = 100 if h[0] in STARTER_SEEDS else 0
-        items.append('(%d, 7, 11, %s, %d, 1, 1, %d, %d, 5, 0, 20, 0, 0, 0, 0, %s, 2)' % (SEED_FIRST + n, q(h[0] + ' Seed'), SEED_DISPLAYS[h[3]], price, 5, q('Plant it in a guild garden plot.')))
+        items.append('(%d, 7, 11, %s, %d, 1, 1, %d, %d, 5, 0, 20, 0, 0, 0, 0, %s, 2)' % (SEED_FIRST + n, q(h[0] + ' Seed'), SEED_DISPLAY, price, 5, q('Plant it in a guild garden plot.')))
     w(',\n'.join(items) + ';')
     w('DELETE FROM `item_dbc` WHERE `ID` BETWEEN 952000 AND 952199;')
     w('INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassid`, `Material`, `DisplayInfoID`, `InventoryType`, `SheatheType`) VALUES')
-    w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAYS[h[3]]) for n, h in enumerate(HERBS)]) + ';')
+    w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAY) for n, h in enumerate(HERBS)]) + ';')
     w('')
 
     # Botanist

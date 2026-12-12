@@ -183,6 +183,7 @@ public:
         static ChatCommandTable gardenTable =
         {
             { "grow",  HandleGrow,  SEC_GAMEMASTER, Console::No },
+            { "stage", HandleStage, SEC_GAMEMASTER, Console::No },
             { "bed",   bedTable },
             { "plot",  HandlePlot,  SEC_GAMEMASTER, Console::No },
             { "spawn", HandleSpawn, SEC_GAMEMASTER, Console::No },
@@ -196,9 +197,21 @@ public:
         return commandTable;
     }
 
+    static bool HandleStage(ChatHandler* handler)
+    {
+        if (!sGuildGarden->GrowAll(handler->GetPlayer(), false))
+        {
+            handler->SendErrorMessage("Your guild has no garden loaded. Visit your guild house first.");
+            return false;
+        }
+
+        handler->SendSysMessage("Every crop in your guild's garden moves on to its next stage.");
+        return true;
+    }
+
     static bool HandleGrow(ChatHandler* handler)
     {
-        if (!sGuildGarden->GrowAll(handler->GetPlayer()))
+        if (!sGuildGarden->GrowAll(handler->GetPlayer(), true))
         {
             handler->SendErrorMessage("Your guild has no garden loaded. Visit your guild house first.");
             return false;

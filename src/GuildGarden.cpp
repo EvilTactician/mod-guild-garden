@@ -19,11 +19,9 @@
 #include "Map.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
-#include "Opcodes.h"
 #include "Player.h"
 #include "Random.h"
 #include "ScriptedGossip.h"
-#include "WorldPacket.h"
 #include "WorldSession.h"
 #include <algorithm>
 #include <cmath>
@@ -542,11 +540,10 @@ namespace GuildGarden
 
         if (guid.IsGameObject())
         {
+            // Removed at once: Delete() would play the model's despawn animation (the dry mound's is a
+            // sprout springing up), leaving the old object showing beside its replacement
             if (GameObject* go = map->GetGameObject(guid))
-            {
-                go->SetRespawnTime(0);
-                go->Delete();
-            }
+                go->AddObjectToRemoveList();
         }
         else if (Creature* creature = map->GetCreature(guid))
             creature->AddObjectToRemoveList();
@@ -857,11 +854,21 @@ namespace GuildGarden
                 SavePlot(garden->guildId, plotId, state);
                 ++planted;
 
+                // The dry mound's despawn animation is a sprout springing up: replace the mound with
+                // that animation (a fresh one appears in its place), and show the seedling as it ends
                 garden->sproutAt[plotId] = GameTime::GetGameTimeMS().count() + SPROUT_DELAY_MS;
                 auto spawn = garden->spawns.find(plotId);
-                if (spawn != garden->spawns.end())
+                if (spawn != garden->spawns.end() && spawn->second.mound)
+                {
                     if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
-                        PlayKit(mound, KIT_SPROUT);
+                    {
+                        _objects.erase(mound->GetGUID());
+                        mound->SetRespawnTime(0);
+                        mound->Delete();
+                    }
+                    spawn->second.mound.Clear();
+                    spawn->second.moundEntry = 0;
+                }
             }
 
             if (planted)
@@ -1197,19 +1204,11 @@ namespace GuildGarden
         }
     }
 
-    void Manager::PlayKit(GameObject* go, uint32 kit) const
-    {
-        WorldPacket data(SMSG_PLAY_SPELL_VISUAL, 8 + 4);
-        data << go->GetGUID();
-        data << uint32(kit);
-        go->SendMessageToSet(&data, true);
-    }
-
     // ---------------------------------------------------------------------
     // GM commands
     // ---------------------------------------------------------------------
 
-    bool Manager::GrowAll(Player* player)
+    bool Manager::GrowAll(Player* player, bool full)
     {
         std::lock_guard<std::recursive_mutex> guard(_lock);
 
@@ -1224,8 +1223,11 @@ namespace GuildGarden
             if (!herb)
                 continue;
 
-            state.progress = GrowSeconds(*herb);
+            Advance(state, now);
+            double total = GrowSeconds(*herb);
+            state.progress = full || GetStage(state) == STAGE_YOUNG ? total : std::max(state.progress, total * 0.5);
             state.updatedAt = now;
+            state.waterUntil = std::min(state.waterUntil, now); // water lasts until the next stage
             SavePlot(garden->guildId, plotId, state);
         }
 

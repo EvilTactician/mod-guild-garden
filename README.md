@@ -1,9 +1,9 @@
-# Guild Garden 0.1.4
+# Guild Garden 0.1.5
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.1.4-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.1.5-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -69,6 +69,7 @@ patches. Packing needs [StormLib](https://github.com/ladislav-zezula/StormLib); 
 
 | Command | What it does |
 |---|---|
+| `.garden stage` | Moves every crop in your guild's garden on to its next stage. |
 | `.garden grow` | Makes every crop in your guild's garden fully grown. |
 | `.garden bed add <2-6>` / `.garden bed remove <2-6>` | Gives your guild a bed, or takes it away (5 is the pond bed, 6 the shaded bed). |
 | `.garden plot <id>` | Moves a plot to where you stand. |

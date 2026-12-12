@@ -37,8 +37,7 @@ namespace GuildGarden
     constexpr uint32 SPELL_WATER_GARDEN = 952003;
     constexpr uint32 SPELL_REFILL_CAN = 952004;
 
-    constexpr uint32 KIT_SPROUT = 11748;     // a sprout springs up, played as a seed is planted
-    constexpr uint32 SPROUT_DELAY_MS = 2000; // the seedling appears as the effect ends
+    constexpr uint32 SPROUT_DELAY_MS = 2000; // the seedling appears as the mound's sprouting animation ends
     constexpr uint32 NPC_TEXT_PLOT = 952000;
     constexpr uint32 NPC_TEXT_BARREL = 952001;
 
@@ -184,7 +183,7 @@ namespace GuildGarden
         void Refill(Player* player);
 
         // GM commands
-        bool GrowAll(Player* player);
+        bool GrowAll(Player* player, bool full);
         bool SetBed(Player* player, uint8 bed, bool owned);
         bool MovePlot(Player* player, uint32 plotId);
         bool MoveSpawn(Player* player, uint32 entry);
@@ -220,7 +219,6 @@ namespace GuildGarden
         GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground);
 
         void SendInspect(Player* player, Garden& garden, uint32 plotId);
-        void PlayKit(GameObject* go, uint32 kit) const;
 
         std::recursive_mutex _lock;
 
