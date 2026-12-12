@@ -23,7 +23,6 @@
 #include "Player.h"
 #include "Random.h"
 #include "ScriptedGossip.h"
-#include "SpellMgr.h"
 #include "TemporarySummon.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
@@ -118,9 +117,8 @@ namespace GuildGarden
         _stageWotlk = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.WotLK", 13);
         _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
         _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 4000);
-        _splashSpell = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashSpell", 952006);
-        _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 0);
-        _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 1000);
+        _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 136);
+        _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 500);
     }
 
     void Manager::LoadData()
@@ -783,55 +781,103 @@ namespace GuildGarden
             return true;
         }
 
-        uint8 bed = tmpl->second.bed;
+        SendPlotMenu(player, go, *garden, plotId, -1);
+        return true;
+    }
+
+    void Manager::SendPlotMenu(Player* player, GameObject* go, Garden& garden, uint32 plotId, int32 tier)
+    {
+        uint8 bed = _plotTemplates[plotId].bed;
+        uint8 bedType = GetBedType(bed);
         uint32 now = GameTime::GetGameTime().count();
 
         ClearGossipMenuFor(player);
+
+        // One tier's seeds
+        if (tier >= 0)
+        {
+            for (Herb const& herb : _herbs)
+                if (herb.tier == tier && herb.bedType == bedType)
+                    if (uint32 count = player->GetItemCount(herb.seed))
+                        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+                            Acore::StringFormat("Plant this bed: {} Seed ({} in your bags)", herb.name, count),
+                            plotId, ACTION_PLANT_BASE + herb.index);
+
+            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Back", plotId, ACTION_BACK);
+            SendGossipMenuFor(player, NPC_TEXT_PLOT, go->GetGUID());
+            return;
+        }
+
         AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Inspect this plot", plotId, ACTION_INSPECT);
 
-        if (HasPermission(player, PERM_PLANT) && CountEmpty(*garden, bed))
+        if (HasPermission(player, PERM_PLANT) && CountEmpty(garden, bed))
         {
-            uint8 bedType = GetBedType(bed);
+            std::vector<Herb const*> seeds;
             for (Herb const& herb : _herbs)
+                if (herb.bedType == bedType && player->GetItemCount(herb.seed))
+                    seeds.push_back(&herb);
+
+            // The seed this player planted last, first
+            auto last = _lastSeed.find(player->GetGUID());
+            if (last != _lastSeed.end())
+                if (Herb const* herb = GetHerbBySeed(last->second))
+                    if (herb->bedType == bedType)
+                        if (uint32 count = player->GetItemCount(herb->seed))
+                            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+                                Acore::StringFormat("Plant again: {} Seed ({} in your bags)", herb->name, count),
+                                plotId, ACTION_PLANT_BASE + herb->index);
+
+            if (seeds.size() <= MAX_SEEDS_LISTED)
             {
-                if (herb.bedType != bedType)
-                    continue;
-
-                uint32 count = player->GetItemCount(herb.seed);
-                if (!count)
-                    continue;
-
-                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
-                    Acore::StringFormat("Plant this bed: {} Seed ({} in your bags)", herb.name, count),
-                    plotId, ACTION_PLANT_BASE + herb.index);
+                for (Herb const* herb : seeds)
+                    AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+                        Acore::StringFormat("Plant this bed: {} Seed ({} in your bags)", herb->name, player->GetItemCount(herb->seed)),
+                        plotId, ACTION_PLANT_BASE + herb->index);
+            }
+            else
+            {
+                // Too many kinds to list: one line per tier that has seeds
+                char const* const tierNames[7] = { "Starter", "Low", "Mid", "High", "Top", "Outland", "Northrend" };
+                std::set<uint8> tiers;
+                for (Herb const* herb : seeds)
+                    tiers.insert(herb->tier);
+                for (uint8 t : tiers)
+                    AddGossipItemFor(player, GOSSIP_ICON_TALK, Acore::StringFormat("Plant this bed: {} seeds...", tierNames[t]), plotId, ACTION_TIER_BASE + t);
             }
         }
 
         if (HasPermission(player, PERM_TEND))
         {
-            if (CountNeedWater(*garden, bed, now))
+            if (CountNeedWater(garden, bed, now))
                 AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Water this bed", plotId, ACTION_WATER_BED);
-            if (CountNeedWater(*garden, 0, now))
+            if (CountNeedWater(garden, 0, now))
                 AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Water the entire garden", plotId, ACTION_WATER_GARDEN);
         }
 
         SendGossipMenuFor(player, NPC_TEXT_PLOT, go->GetGUID());
-        return true;
     }
 
     bool Manager::PlotGossipSelect(Player* player, GameObject* go, uint32 sender, uint32 action)
     {
         std::lock_guard<std::recursive_mutex> guard(_lock);
-        CloseGossipMenuFor(player);
 
         auto obj = _objects.find(go->GetGUID());
-        if (obj == _objects.end() || player->GetGuildId() != obj->second.first)
-            return true;
-
-        Garden* garden = GetGarden(obj->second.first);
+        Garden* garden = obj != _objects.end() && player->GetGuildId() == obj->second.first ? GetGarden(obj->second.first) : nullptr;
         auto tmpl = _plotTemplates.find(sender);
         if (!garden || tmpl == _plotTemplates.end())
+        {
+            CloseGossipMenuFor(player);
             return true;
+        }
+
+        // Moving between the menu's pages keeps it open
+        if (action == ACTION_BACK || (action >= ACTION_TIER_BASE && action < ACTION_TIER_BASE + 7))
+        {
+            SendPlotMenu(player, go, *garden, sender, action == ACTION_BACK ? -1 : int32(action - ACTION_TIER_BASE));
+            return true;
+        }
+
+        CloseGossipMenuFor(player);
 
         uint8 bed = tmpl->second.bed;
 
@@ -968,6 +1014,7 @@ namespace GuildGarden
 
         if (planted)
         {
+            _lastSeed[player->GetGUID()] = herb.seed;
             Tell(player, Acore::StringFormat("You plant {} {} Seed{}.", planted, herb.name, planted > 1 ? "s" : ""));
             garden->dirty = true;
         }
@@ -1246,7 +1293,7 @@ namespace GuildGarden
             auto spawn = garden->spawns.find(plotId);
             if (spawn != garden->spawns.end())
                 if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
-                    Splash(player, mound);
+                    Splash(mound);
             garden->wetAt[plotId] = GameTime::GetGameTimeMS().count() + _wetDelayMs;
         }
 
@@ -1399,16 +1446,13 @@ namespace GuildGarden
         helper->m_Events.AddEventAtOffset([helper, kit]() { helper->SendPlaySpellVisual(kit); }, 500ms);
     }
 
-    void Manager::Splash(Player* player, GameObject* mound) const
+    void Manager::Splash(GameObject* mound) const
     {
-        // A spell cast at the mound plays its impact on it; a visual kit needs a helper
-        if (_splashSpell && sSpellMgr->GetSpellInfo(_splashSpell))
-            player->CastSpell(mound, _splashSpell, true);
-        else if (_waterKit)
+        if (_waterKit)
             PlayKit(mound, _waterKit);
     }
 
-    bool Manager::PlayKitNearest(Player* player, uint32 kit, bool spell)
+    bool Manager::PlayKitNearest(Player* player, uint32 kit)
     {
         std::lock_guard<std::recursive_mutex> guard(_lock);
 
@@ -1425,10 +1469,7 @@ namespace GuildGarden
         if (!nearest)
             return false;
 
-        if (spell)
-            player->CastSpell(nearest, kit, true);
-        else
-            PlayKit(nearest, kit);
+        PlayKit(nearest, kit);
         return true;
     }
 

@@ -42,6 +42,7 @@ namespace GuildGarden
     constexpr uint32 NPC_TEXT_PLOT = 952000;
     constexpr uint32 NPC_TEXT_BARREL = 952001;
 
+    constexpr uint32 MAX_SEEDS_LISTED = 8; // more kinds of seed than this are grouped by tier
     constexpr uint8 BED_FIRST = 1;
     constexpr uint8 BED_LAST = 6;
 
@@ -67,6 +68,8 @@ namespace GuildGarden
         ACTION_WATER_BED    = 2,
         ACTION_WATER_GARDEN = 3,
         ACTION_REFILL       = 4,
+        ACTION_BACK         = 5,
+        ACTION_TIER_BASE    = 500,
         ACTION_PLANT_BASE   = 1000
     };
 
@@ -194,7 +197,7 @@ namespace GuildGarden
         bool MovePlot(Player* player, uint32 plotId);
         bool MoveSpawn(Player* player, uint32 entry);
         bool ResetBeds(Player* player, uint8 bed);
-        bool PlayKitNearest(Player* player, uint32 kit, bool spell);
+        bool PlayKitNearest(Player* player, uint32 kit);
 
     private:
         Manager() = default;
@@ -229,7 +232,8 @@ namespace GuildGarden
 
         void SendInspect(Player* player, Garden& garden, uint32 plotId);
         void PlayKit(GameObject* go, uint32 kit) const;   // on an invisible helper at the object
-        void Splash(Player* player, GameObject* mound) const;
+        void Splash(GameObject* mound) const;
+        void SendPlotMenu(Player* player, GameObject* go, Garden& garden, uint32 plotId, int32 tier);
 
         std::recursive_mutex _lock;
 
@@ -245,6 +249,7 @@ namespace GuildGarden
         std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _objects; // spawned object -> guild, plot
         std::unordered_map<ObjectGuid, uint32> _pendingBed;  // player -> bed to water
         std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _pendingPlant; // player -> bed, herb index
+        std::unordered_map<ObjectGuid, uint32> _lastSeed; // player -> seed they planted last
         std::unordered_map<ObjectGuid, uint32> _lootGenerated; // herb node -> loot generation time already handled
 
         uint32 _timer = 0;
@@ -261,9 +266,8 @@ namespace GuildGarden
         uint32 _stageWotlk = 13;
         uint32 _updateMs = 30000;
         uint32 _sproutDelayMs = 4000;
-        uint32 _splashSpell = 952006;
-        uint32 _waterKit = 0;
-        uint32 _wetDelayMs = 1000;
+        uint32 _waterKit = 136;
+        uint32 _wetDelayMs = 500;
     };
 }
 

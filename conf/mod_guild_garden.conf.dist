@@ -105,22 +105,15 @@ GuildGarden.UpdateSeconds = 30
 GuildGarden.SeedlingDelayMs = 4000
 
 #
-#    GuildGarden.WaterSplashSpell
-#        Description: Spell cast at each mound as it is watered, for its splash: one of the garden's
-#                     splash spells, 952006 to 952011. Try them on the nearest plot with
-#                     .garden splash <id>. 0 uses WaterSplashKit instead.
-#        Default:     952006
-#
 #    GuildGarden.WaterSplashKit
-#        Description: Visual kit played at each mound as it is watered, when WaterSplashSpell is 0
-#                     (0 for none). Try kits on the nearest plot with .garden visual <kit>.
-#        Default:     0
+#        Description: Visual kit played at each mound as it is watered (0 for none). Try others at
+#                     the nearest plot with .garden visual <kit>.
+#        Default:     136 (a blue ring)
 #
 #    GuildGarden.WetMoundDelayMs
-#        Description: Milliseconds between the splash and the mound turning to wet mud.
-#        Default:     1000
+#        Description: Milliseconds between watering and the mound turning to wet mud.
+#        Default:     500
 #
 
-GuildGarden.WaterSplashSpell = 952006
-GuildGarden.WaterSplashKit = 0
-GuildGarden.WetMoundDelayMs = 1000
+GuildGarden.WaterSplashKit = 136
+GuildGarden.WetMoundDelayMs = 500
