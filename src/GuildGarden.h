@@ -149,6 +149,7 @@ namespace GuildGarden
         std::map<uint32, PlotSpawn> spawns;
         std::set<ObjectGuid> visitors;
         std::map<uint32, uint64> sproutAt; // planted plot -> game time (ms) its seedling appears
+        std::map<uint32, uint64> wetAt;    // watered plot -> game time (ms) its mound turns wet, after the splash
         ObjectGuid botanist;
         ObjectGuid barrel;
         std::vector<ObjectGuid> decor;
@@ -191,6 +192,8 @@ namespace GuildGarden
         bool SetBed(Player* player, uint8 bed, bool owned);
         bool MovePlot(Player* player, uint32 plotId);
         bool MoveSpawn(Player* player, uint32 entry);
+        bool ResetBeds(Player* player, uint8 bed);
+        bool PlayKitNearest(Player* player, uint32 kit);
 
     private:
         Manager() = default;
@@ -224,6 +227,7 @@ namespace GuildGarden
         GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground);
 
         void SendInspect(Player* player, Garden& garden, uint32 plotId);
+        void PlayKit(GameObject* go, uint32 kit) const;
 
         std::recursive_mutex _lock;
 
@@ -255,6 +259,8 @@ namespace GuildGarden
         uint32 _stageWotlk = 13;
         uint32 _updateMs = 30000;
         uint32 _sproutDelayMs = 4000;
+        uint32 _waterKit = 216;
+        uint32 _wetDelayMs = 1000;
     };
 }
 

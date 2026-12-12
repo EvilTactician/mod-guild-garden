@@ -210,6 +210,8 @@ public:
         {
             { "grow",  HandleGrow,  SEC_GAMEMASTER, Console::No },
             { "stage", HandleStage, SEC_GAMEMASTER, Console::No },
+            { "reset", HandleReset, SEC_GAMEMASTER, Console::No },
+            { "visual", HandleVisual, SEC_GAMEMASTER, Console::No },
             { "bed",   bedTable },
             { "plot",  HandlePlot,  SEC_GAMEMASTER, Console::No },
             { "spawn", HandleSpawn, SEC_GAMEMASTER, Console::No },
@@ -221,6 +223,33 @@ public:
         };
 
         return commandTable;
+    }
+
+    static bool HandleReset(ChatHandler* handler, Optional<uint8> bed)
+    {
+        if (!sGuildGarden->ResetBeds(handler->GetPlayer(), bed.value_or(0)))
+        {
+            handler->SendErrorMessage("Your guild has no garden loaded. Visit your guild house first.");
+            return false;
+        }
+
+        if (bed)
+            handler->PSendSysMessage("Bed {} of your guild's garden is cleared.", *bed);
+        else
+            handler->SendSysMessage("Every bed in your guild's garden is cleared.");
+        return true;
+    }
+
+    static bool HandleVisual(ChatHandler* handler, uint32 kit)
+    {
+        if (!sGuildGarden->PlayKitNearest(handler->GetPlayer(), kit))
+        {
+            handler->SendErrorMessage("No garden plot nearby.");
+            return false;
+        }
+
+        handler->PSendSysMessage("Played visual kit {} on the nearest plot.", kit);
+        return true;
     }
 
     static bool HandleStage(ChatHandler* handler)

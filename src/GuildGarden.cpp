@@ -19,9 +19,11 @@
 #include "Map.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
+#include "Opcodes.h"
 #include "Player.h"
 #include "Random.h"
 #include "ScriptedGossip.h"
+#include "WorldPacket.h"
 #include "WorldSession.h"
 #include <algorithm>
 #include <cmath>
@@ -114,6 +116,8 @@ namespace GuildGarden
         _stageWotlk = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.WotLK", 13);
         _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
         _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 4000);
+        _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 216);
+        _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 1000);
     }
 
     void Manager::LoadData()
@@ -613,7 +617,18 @@ namespace GuildGarden
                     Advance(state, now);
 
                     if (state.waterUntil > now)
-                        moundEntry = GO_MOUND_WET;
+                    {
+                        // Stays dry until the splash has played on it
+                        auto wet = garden.wetAt.find(plotId);
+                        if (wet != garden.wetAt.end() && wet->second > nowMs)
+                            garden.dirty = true;
+                        else
+                        {
+                            moundEntry = GO_MOUND_WET;
+                            if (wet != garden.wetAt.end())
+                                garden.wetAt.erase(wet);
+                        }
+                    }
 
                     Herb const* herb = GetHerbBySeed(state.seed);
                     switch (GetStage(state))
@@ -1223,6 +1238,13 @@ namespace GuildGarden
             // Watered until the plant reaches its next stage
             state.waterUntil = now + uint32(std::ceil((NextStageAt(state) - state.progress) / _waterSpeed)) + 1;
             SavePlot(garden->guildId, plotId, state);
+
+            // Splash on the dry mound (one the client already knows), then it turns wet
+            auto spawn = garden->spawns.find(plotId);
+            if (spawn != garden->spawns.end() && _waterKit)
+                if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
+                    PlayKit(mound, _waterKit);
+            garden->wetAt[plotId] = GameTime::GetGameTimeMS().count() + _wetDelayMs;
         }
 
         // A cast from the can itself also has the core take one charge afterwards
@@ -1359,6 +1381,62 @@ namespace GuildGarden
             }
             garden.dirty = true;
         }
+        return true;
+    }
+
+    void Manager::PlayKit(GameObject* go, uint32 kit) const
+    {
+        WorldPacket data(SMSG_PLAY_SPELL_VISUAL, 8 + 4);
+        data << go->GetGUID();
+        data << uint32(kit);
+        go->SendMessageToSet(&data, true);
+    }
+
+    bool Manager::PlayKitNearest(Player* player, uint32 kit)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        Garden* garden = player->GetGuildId() ? GetGarden(player->GetGuildId()) : nullptr;
+        if (!garden)
+            return false;
+
+        GameObject* nearest = nullptr;
+        for (auto& [plotId, spawn] : garden->spawns)
+            if (GameObject* mound = spawn.mound ? player->GetMap()->GetGameObject(spawn.mound) : nullptr)
+                if (!nearest || player->GetDistance(mound) < player->GetDistance(nearest))
+                    nearest = mound;
+
+        if (!nearest)
+            return false;
+
+        PlayKit(nearest, kit);
+        return true;
+    }
+
+    bool Manager::ResetBeds(Player* player, uint8 bed)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        Garden* garden = player->GetGuildId() ? GetGarden(player->GetGuildId()) : nullptr;
+        if (!garden)
+            return false;
+
+        for (auto itr = garden->plots.begin(); itr != garden->plots.end();)
+        {
+            auto tmpl = _plotTemplates.find(itr->first);
+            if (bed && (tmpl == _plotTemplates.end() || tmpl->second.bed != bed))
+            {
+                ++itr;
+                continue;
+            }
+
+            DeletePlot(garden->guildId, itr->first);
+            garden->sproutAt.erase(itr->first);
+            garden->wetAt.erase(itr->first);
+            itr = garden->plots.erase(itr);
+        }
+
+        garden->dirty = true;
         return true;
     }
 

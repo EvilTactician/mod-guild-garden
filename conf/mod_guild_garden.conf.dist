@@ -103,3 +103,17 @@ GuildGarden.UpdateSeconds = 30
 #
 
 GuildGarden.SeedlingDelayMs = 4000
+
+#
+#    GuildGarden.WaterSplashKit
+#        Description: Visual kit played on each plot as it is watered (0 for none). Try others on
+#                     the nearest plot with .garden visual <kit>.
+#        Default:     216 (Water Bolt's impact)
+#
+#    GuildGarden.WetMoundDelayMs
+#        Description: Milliseconds between the splash and the mound turning to wet mud.
+#        Default:     1000
+#
+
+GuildGarden.WaterSplashKit = 216
+GuildGarden.WetMoundDelayMs = 1000
