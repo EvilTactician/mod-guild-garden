@@ -1,9 +1,9 @@
-# Guild Garden 0.1.9
+# Guild Garden 0.1.10
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.1.9-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.1.10-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -73,7 +73,8 @@ patches. Packing needs [StormLib](https://github.com/ladislav-zezula/StormLib); 
 | `.garden stage` | Moves every crop in your guild's garden on to its next stage. |
 | `.garden grow` | Makes every crop in your guild's garden fully grown. |
 | `.garden reset [bed]` | Clears every plot of your guild's garden, or of one bed. |
-| `.garden visual <kit>` | Plays a visual kit on the nearest plot, to try splash effects. |
+| `.garden splash <spell>` | Casts one of the splash spells (952006 to 952011) at the nearest plot. |
+| `.garden visual <kit>` | Plays a visual kit at the nearest plot, to try other effects. |
 | `.garden bed add <2-6>` / `.garden bed remove <2-6>` | Gives your guild a bed, or takes it away (5 is the pond bed, 6 the shaded bed). |
 | `.garden plot <id>` | Moves a plot to where you stand. |
 | `.garden spawn botanist` / `.garden spawn barrel` | Moves the Botanist or the Rain Barrel to where you stand. |

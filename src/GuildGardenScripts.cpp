@@ -11,6 +11,7 @@
 #include "ScriptMgr.h"
 #include "SpellScript.h"
 #include "SpellScriptLoader.h"
+#include "SpellMgr.h"
 
 using namespace Acore::ChatCommands;
 
@@ -212,6 +213,7 @@ public:
             { "stage", HandleStage, SEC_GAMEMASTER, Console::No },
             { "reset", HandleReset, SEC_GAMEMASTER, Console::No },
             { "visual", HandleVisual, SEC_GAMEMASTER, Console::No },
+            { "splash", HandleSplash, SEC_GAMEMASTER, Console::No },
             { "bed",   bedTable },
             { "plot",  HandlePlot,  SEC_GAMEMASTER, Console::No },
             { "spawn", HandleSpawn, SEC_GAMEMASTER, Console::No },
@@ -242,13 +244,25 @@ public:
 
     static bool HandleVisual(ChatHandler* handler, uint32 kit)
     {
-        if (!sGuildGarden->PlayKitNearest(handler->GetPlayer(), kit))
+        if (!sGuildGarden->PlayKitNearest(handler->GetPlayer(), kit, false))
         {
             handler->SendErrorMessage("No garden plot nearby.");
             return false;
         }
 
         handler->PSendSysMessage("Played visual kit {} on the nearest plot.", kit);
+        return true;
+    }
+
+    static bool HandleSplash(ChatHandler* handler, uint32 spellId)
+    {
+        if (!sSpellMgr->GetSpellInfo(spellId) || !sGuildGarden->PlayKitNearest(handler->GetPlayer(), spellId, true))
+        {
+            handler->SendErrorMessage("No such spell, or no garden plot nearby.");
+            return false;
+        }
+
+        handler->PSendSysMessage("Cast spell {} at the nearest plot.", spellId);
         return true;
     }
 

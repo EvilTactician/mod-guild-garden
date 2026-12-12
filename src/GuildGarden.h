@@ -29,6 +29,7 @@ namespace GuildGarden
     constexpr uint32 GO_SPROUT = 952002;
     constexpr uint32 GO_RAIN_BARREL = 952003;
     constexpr uint32 NPC_BOTANIST = 952000;
+    constexpr uint32 NPC_VISUAL_HELPER = 15214; // Invisible Stalker
 
     constexpr uint32 ITEM_WATERING_CAN = 952000;
     constexpr uint32 ITEM_SPRING_WATER = 159;
@@ -193,7 +194,7 @@ namespace GuildGarden
         bool MovePlot(Player* player, uint32 plotId);
         bool MoveSpawn(Player* player, uint32 entry);
         bool ResetBeds(Player* player, uint8 bed);
-        bool PlayKitNearest(Player* player, uint32 kit);
+        bool PlayKitNearest(Player* player, uint32 kit, bool spell);
 
     private:
         Manager() = default;
@@ -227,7 +228,8 @@ namespace GuildGarden
         GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground);
 
         void SendInspect(Player* player, Garden& garden, uint32 plotId);
-        void PlayKit(GameObject* go, uint32 kit) const;
+        void PlayKit(GameObject* go, uint32 kit) const;   // on an invisible helper at the object
+        void Splash(Player* player, GameObject* mound) const;
 
         std::recursive_mutex _lock;
 
@@ -259,7 +261,8 @@ namespace GuildGarden
         uint32 _stageWotlk = 13;
         uint32 _updateMs = 30000;
         uint32 _sproutDelayMs = 4000;
-        uint32 _waterKit = 216;
+        uint32 _splashSpell = 952006;
+        uint32 _waterKit = 0;
         uint32 _wetDelayMs = 1000;
     };
 }

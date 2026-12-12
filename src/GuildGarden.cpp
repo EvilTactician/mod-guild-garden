@@ -23,6 +23,8 @@
 #include "Player.h"
 #include "Random.h"
 #include "ScriptedGossip.h"
+#include "SpellMgr.h"
+#include "TemporarySummon.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
 #include <algorithm>
@@ -116,7 +118,8 @@ namespace GuildGarden
         _stageWotlk = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.WotLK", 13);
         _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
         _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 4000);
-        _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 216);
+        _splashSpell = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashSpell", 952006);
+        _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 0);
         _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 1000);
     }
 
@@ -1241,9 +1244,9 @@ namespace GuildGarden
 
             // Splash on the dry mound (one the client already knows), then it turns wet
             auto spawn = garden->spawns.find(plotId);
-            if (spawn != garden->spawns.end() && _waterKit)
+            if (spawn != garden->spawns.end())
                 if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
-                    PlayKit(mound, _waterKit);
+                    Splash(player, mound);
             garden->wetAt[plotId] = GameTime::GetGameTimeMS().count() + _wetDelayMs;
         }
 
@@ -1386,13 +1389,26 @@ namespace GuildGarden
 
     void Manager::PlayKit(GameObject* go, uint32 kit) const
     {
-        WorldPacket data(SMSG_PLAY_SPELL_VISUAL, 8 + 4);
-        data << go->GetGUID();
-        data << uint32(kit);
-        go->SendMessageToSet(&data, true);
+        // Objects don't play visual kits sent to them: play it on an invisible helper standing there,
+        // once the client has had a moment to learn about the helper
+        TempSummon* helper = go->GetMap()->SummonCreature(NPC_VISUAL_HELPER, go->GetPosition(), nullptr, 4000);
+        if (!helper)
+            return;
+
+        helper->SetPhaseMask(go->GetPhaseMask(), true);
+        helper->m_Events.AddEventAtOffset([helper, kit]() { helper->SendPlaySpellVisual(kit); }, 500ms);
     }
 
-    bool Manager::PlayKitNearest(Player* player, uint32 kit)
+    void Manager::Splash(Player* player, GameObject* mound) const
+    {
+        // A spell cast at the mound plays its impact on it; a visual kit needs a helper
+        if (_splashSpell && sSpellMgr->GetSpellInfo(_splashSpell))
+            player->CastSpell(mound, _splashSpell, true);
+        else if (_waterKit)
+            PlayKit(mound, _waterKit);
+    }
+
+    bool Manager::PlayKitNearest(Player* player, uint32 kit, bool spell)
     {
         std::lock_guard<std::recursive_mutex> guard(_lock);
 
@@ -1409,7 +1425,10 @@ namespace GuildGarden
         if (!nearest)
             return false;
 
-        PlayKit(nearest, kit);
+        if (spell)
+            player->CastSpell(nearest, kit, true);
+        else
+            PlayKit(nearest, kit);
         return true;
     }
 

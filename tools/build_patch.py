@@ -106,6 +106,17 @@ SPELLS = [
     (SPELL_PLANT, 'Plant Seeds', 'Plant seeds in one bed of your guild garden.', 20, VISUAL_WATER, 2820),  # 2.5 s, kneels
 ]
 
+# Splash on a watered mound: instant spells cast at the mound, each borrowing a water spell's visual
+# for its impact. GuildGarden.WaterSplashSpell picks one; try them with .garden splash <id>.
+SPLASH_SPELLS = [
+    (952006, 'Garden Splash', 4401),    # Sprinkling Purified Water
+    (952007, 'Garden Splash', 9508),    # Give Water Bucket
+    (952008, 'Garden Splash', 8642),    # Water Bolt
+    (952009, 'Garden Splash', 7797),    # Gift of the Water Spirit
+    (952010, 'Garden Splash', 9553),    # Blockade Explosion Bunny - Water
+    (952011, 'Garden Splash', 14710),   # Toss Water
+]
+
 # Plot layout on GM Island: four beds of four plots in the bed area, then the pond and shaded beds
 BED_AREA = ((16268.06, 16298.36, 14.99), (16285.24, 16317.02, 12.41))
 POND = (16195.87, 16220.31, -1.28, 2.531)
@@ -228,6 +239,17 @@ def spell_rows(spell):
         spell.set(r, 133, icon)
         spell.set(r, 136, spell.add_str(name))
         spell.set(r, 170, spell.add_str(desc))
+        rows.append(r)
+    for sid, name, visual in SPLASH_SPELLS:
+        r = bytearray(rows[0])
+        spell.set(r, 0, sid)
+        spell.set(r, 28, 1)             # instant
+        spell.set(r, 31, 0)
+        spell.set(r, 46, 13)            # any range
+        spell.set(r, 86, 23)            # at a game object
+        spell.set(r, 131, visual)
+        spell.set(r, 136, spell.add_str(name))
+        spell.set(r, 170, 0)
         rows.append(r)
     return rows
 
@@ -435,7 +457,7 @@ def main():
 
     if args.out:
         # Earlier garden rows outside today's set (an old test build) are dropped
-        keep = {r[0] for r in SPELLS}
+        keep = {r[0] for r in SPELLS} | {r[0] for r in SPLASH_SPELLS}
         spell.recs = [r for r in spell.recs if not (952000 <= spell.u(r, 0) <= 952099) or spell.u(r, 0) in keep]
         for r in srows:
             put(spell, r)
