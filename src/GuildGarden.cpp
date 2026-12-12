@@ -1,0 +1,1523 @@
+/*
+ * mod-guild-garden: herb gardens at mod-guildhouse guild houses.
+ */
+
+#include "GuildGarden.h"
+#include "Chat.h"
+#include "Common.h"
+#include "Config.h"
+#include "Creature.h"
+#include "DBCStores.h"
+#include "DatabaseEnv.h"
+#include "GameObject.h"
+#include "GameTime.h"
+#include "Guild.h"
+#include "GuildMgr.h"
+#include "Item.h"
+#include "Log.h"
+#include "LootMgr.h"
+#include "Map.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include "Opcodes.h"
+#include "Player.h"
+#include "Random.h"
+#include "ScriptedGossip.h"
+#include "TemporarySummon.h"
+#include "WorldPacket.h"
+#include "WorldSession.h"
+#include <algorithm>
+#include <cmath>
+
+namespace GuildGarden
+{
+    namespace
+    {
+        constexpr uint32 PROGRESSION_QUEST_BASE = 66000;
+        constexpr uint32 PROGRESSION_STAGE_LAST = 18;
+
+        char const* const STAGE_NAMES[] = { "empty", "sprout", "young plant", "growing", "ready to harvest" };
+        char const* const NEXT_STAGE_NAMES[] = { "", "Young plant", "Growing", "Ready", "" };
+
+        std::string FormatTime(uint32 seconds)
+        {
+            uint32 hours = seconds / 3600;
+            uint32 minutes = (seconds % 3600 + 59) / 60;
+            if (minutes == 60)
+            {
+                ++hours;
+                minutes = 0;
+            }
+
+            if (hours && minutes)
+                return Acore::StringFormat("{} h {} min", hours, minutes);
+            if (hours)
+                return Acore::StringFormat("{} h", hours);
+            return Acore::StringFormat("{} min", std::max<uint32>(minutes, 1));
+        }
+
+        void Tell(Player* player, std::string const& text)
+        {
+            ChatHandler(player->GetSession()).SendSysMessage(text);
+        }
+
+        uint32 GetHerbalismRequirement(uint32 lockId)
+        {
+            LockEntry const* lock = sLockStore.LookupEntry(lockId);
+            if (!lock)
+                return 0;
+
+            for (uint8 i = 0; i < MAX_LOCK_CASE; ++i)
+                if (lock->Type[i] == LOCK_KEY_SKILL && lock->Index[i] == LOCKTYPE_HERBALISM)
+                    return lock->Skill[i];
+
+            return 0;
+        }
+
+        bool IsHerbNode(GameObject const* go)
+        {
+            uint32 lockId = go->GetGOInfo()->GetLockId();
+            LockEntry const* lock = lockId ? sLockStore.LookupEntry(lockId) : nullptr;
+            if (!lock)
+                return false;
+
+            for (uint8 i = 0; i < MAX_LOCK_CASE; ++i)
+                if (lock->Type[i] == LOCK_KEY_SKILL && lock->Index[i] == LOCKTYPE_HERBALISM)
+                    return true;
+
+            return false;
+        }
+    }
+
+    Manager* Manager::instance()
+    {
+        static Manager instance;
+        return &instance;
+    }
+
+    void Manager::LoadConfig()
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        _enabled = sConfigMgr->GetOption<bool>("GuildGarden.Enable", true);
+
+        char const* const tiers[7] = { "Starter", "Low", "Mid", "High", "Top", "Outland", "Northrend" };
+        uint32 const defaults[7] = { 60, 120, 240, 360, 480, 720, 1080 };
+        for (uint8 i = 0; i < 7; ++i)
+            _growMinutes[i] = std::max<uint32>(1, sConfigMgr->GetOption<uint32>(Acore::StringFormat("GuildGarden.GrowMinutes.{}", tiers[i]), defaults[i]));
+
+        _waterSpeed = std::max(1.0f, sConfigMgr->GetOption<float>("GuildGarden.WaterSpeed", 1.5f));
+        _canCharges = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("GuildGarden.WateringCanCharges", 20));
+        _seedChanceWorld = sConfigMgr->GetOption<float>("GuildGarden.SeedChance.World", 10.0f);
+        _seedChanceHarvest = sConfigMgr->GetOption<float>("GuildGarden.SeedChance.Harvest", 35.0f);
+        _ranks[PERM_PLANT] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Plant", 9);
+        _ranks[PERM_TEND] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Tend", 9);
+        _ranks[PERM_HARVEST] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Harvest", 9);
+        _stageTbc = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.TBC", 8);
+        _stageWotlk = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.WotLK", 13);
+        _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
+        _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 4000);
+        _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 136);
+        _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 500);
+    }
+
+    void Manager::LoadData()
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        _herbs.clear();
+        _herbBySeed.clear();
+        _herbByItem.clear();
+        _herbByMature.clear();
+        _plotTemplates.clear();
+        _spawnTemplates.clear();
+
+        if (QueryResult result = WorldDatabase.Query("SELECT `seed`, `herb`, `young_entry`, `mature_entry`, `tier`, `expansion`, `bed_type`, `name`, `growing_entry` FROM `guild_garden_herb` ORDER BY `seed`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                Herb herb;
+                herb.index = _herbs.size();
+                herb.seed = fields[0].Get<uint32>();
+                herb.herb = fields[1].Get<uint32>();
+                herb.youngEntry = fields[2].Get<uint32>();
+                herb.matureEntry = fields[3].Get<uint32>();
+                herb.tier = std::min<uint8>(fields[4].Get<uint8>(), 6);
+                herb.expansion = fields[5].Get<uint8>();
+                herb.bedType = fields[6].Get<uint8>();
+                herb.name = fields[7].Get<std::string>();
+                herb.growingEntry = fields[8].Get<uint32>();
+
+                GameObjectTemplate const* mature = sObjectMgr->GetGameObjectTemplate(herb.matureEntry);
+                if (!mature || !sObjectMgr->GetItemTemplate(herb.seed) || !sObjectMgr->GetGameObjectTemplate(herb.youngEntry) || !sObjectMgr->GetGameObjectTemplate(herb.growingEntry))
+                {
+                    LOG_ERROR("module", "mod-guild-garden: herb {} (seed {}) is missing its seed item or objects, skipped.", herb.name, herb.seed);
+                    continue;
+                }
+
+                herb.reqSkill = GetHerbalismRequirement(mature->GetLockId());
+
+                _herbBySeed[herb.seed] = herb.index;
+                _herbByItem[herb.herb] = herb.index;
+                _herbByMature[herb.matureEntry] = herb.index;
+                _herbs.push_back(herb);
+            } while (result->NextRow());
+        }
+
+        if (QueryResult result = WorldDatabase.Query("SELECT `id`, `bed`, `x`, `y`, `z`, `o` FROM `guild_garden_plot_position`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                PlotTemplate plot;
+                plot.id = fields[0].Get<uint32>();
+                plot.bed = fields[1].Get<uint8>();
+                plot.x = fields[2].Get<float>();
+                plot.y = fields[3].Get<float>();
+                plot.z = fields[4].Get<float>();
+                plot.o = fields[5].Get<float>();
+                _plotTemplates[plot.id] = plot;
+            } while (result->NextRow());
+        }
+
+        if (QueryResult result = WorldDatabase.Query("SELECT `entry`, `x`, `y`, `z`, `o` FROM `guild_garden_spawn`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                SpawnTemplate spawn;
+                spawn.x = fields[1].Get<float>();
+                spawn.y = fields[2].Get<float>();
+                spawn.z = fields[3].Get<float>();
+                spawn.o = fields[4].Get<float>();
+                spawn.set = true;
+                _spawnTemplates[fields[0].Get<uint32>()] = spawn;
+            } while (result->NextRow());
+        }
+
+        _decor.clear();
+        if (QueryResult result = WorldDatabase.Query("SELECT `entry`, `x`, `y`, `z`, `o` FROM `guild_garden_decor` ORDER BY `id`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                DecorTemplate decor;
+                decor.entry = fields[0].Get<uint32>();
+                decor.x = fields[1].Get<float>();
+                decor.y = fields[2].Get<float>();
+                decor.z = fields[3].Get<float>();
+                decor.o = fields[4].Get<float>();
+                if (sObjectMgr->GetGameObjectTemplate(decor.entry))
+                    _decor.push_back(decor);
+            } while (result->NextRow());
+        }
+
+        LOG_INFO("module", ">> mod-guild-garden: loaded {} herbs, {} plots and {} decorations.", _herbs.size(), _plotTemplates.size(), _decor.size());
+    }
+
+    // ---------------------------------------------------------------------
+    // Gardens
+    // ---------------------------------------------------------------------
+
+    bool Manager::GetHouse(uint32 guildId, uint32& phase) const
+    {
+        QueryResult result = CharacterDatabase.Query("SELECT `phase` FROM `guild_house` WHERE `guild` = {}", guildId);
+        if (!result)
+            return false;
+
+        phase = result->Fetch()[0].Get<uint32>();
+        return phase != 0;
+    }
+
+    Garden* Manager::GetGarden(uint32 guildId)
+    {
+        auto itr = _gardens.find(guildId);
+        return itr != _gardens.end() ? &itr->second : nullptr;
+    }
+
+    Garden* Manager::LoadGarden(uint32 guildId, uint32 phase)
+    {
+        if (Garden* garden = GetGarden(guildId))
+        {
+            garden->phase = phase;
+            return garden;
+        }
+
+        Garden& garden = _gardens[guildId];
+        garden.guildId = guildId;
+        garden.phase = phase;
+        garden.beds.insert(BED_FIRST);
+
+        if (QueryResult result = CharacterDatabase.Query("SELECT `bed` FROM `guild_garden_bed` WHERE `guild` = {}", guildId))
+        {
+            do
+            {
+                garden.beds.insert(result->Fetch()[0].Get<uint8>());
+            } while (result->NextRow());
+        }
+
+        if (QueryResult result = CharacterDatabase.Query("SELECT `plot`, `seed`, `progress`, `updated_at`, `water_until` FROM `guild_garden_plot` WHERE `guild` = {}", guildId))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                PlotState state;
+                state.seed = fields[1].Get<uint32>();
+                state.progress = fields[2].Get<double>();
+                state.updatedAt = fields[3].Get<uint32>();
+                state.waterUntil = fields[4].Get<uint32>();
+                if (GetHerbBySeed(state.seed))
+                    garden.plots[fields[0].Get<uint32>()] = state;
+            } while (result->NextRow());
+        }
+
+        return &garden;
+    }
+
+    void Manager::Visit(Player* player)
+    {
+        if (!_enabled || !player->GetGuildId())
+            return;
+
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        uint32 phase = 0;
+        if (!GetHouse(player->GetGuildId(), phase))
+            return;
+
+        Garden* garden = LoadGarden(player->GetGuildId(), phase);
+        garden->visitors.insert(player->GetGUID());
+        garden->active = true;
+        garden->dirty = true;
+    }
+
+    void Manager::CheckVisitors(Garden& garden)
+    {
+        for (auto itr = garden.visitors.begin(); itr != garden.visitors.end();)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (player && player->IsInWorld() && player->GetMapId() == MAP_ID && player->GetZoneId() == ZONE_ID && player->GetGuildId() == garden.guildId)
+                ++itr;
+            else
+                itr = garden.visitors.erase(itr);
+        }
+
+        garden.active = !garden.visitors.empty();
+
+        // The house may have been sold
+        uint32 phase = 0;
+        if (garden.active && !GetHouse(garden.guildId, phase))
+            garden.active = false;
+        else if (garden.active && phase != garden.phase)
+        {
+            garden.phase = phase;
+            garden.spawned = false; // respawn in the new phase
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Growth
+    // ---------------------------------------------------------------------
+
+    Herb const* Manager::GetHerbBySeed(uint32 seed) const
+    {
+        auto itr = _herbBySeed.find(seed);
+        return itr != _herbBySeed.end() ? &_herbs[itr->second] : nullptr;
+    }
+
+    double Manager::GrowSeconds(Herb const& herb) const
+    {
+        return _growMinutes[herb.tier] * 60.0;
+    }
+
+    void Manager::Advance(PlotState& state, uint32 now) const
+    {
+        Herb const* herb = GetHerbBySeed(state.seed);
+        if (!herb)
+            return;
+
+        if (!state.updatedAt || now <= state.updatedAt)
+        {
+            if (!state.updatedAt)
+                state.updatedAt = now;
+            return;
+        }
+
+        uint32 start = state.updatedAt;
+        uint32 wetEnd = std::min(now, std::max(start, state.waterUntil));
+        double wet = double(wetEnd - start);
+        double dry = double(now - wetEnd);
+
+        state.progress = std::min(GrowSeconds(*herb), state.progress + wet * _waterSpeed + dry);
+        state.updatedAt = now;
+    }
+
+    Stage Manager::GetStage(PlotState const& state) const
+    {
+        Herb const* herb = GetHerbBySeed(state.seed);
+        if (!herb)
+            return STAGE_EMPTY;
+
+        double fraction = state.progress / GrowSeconds(*herb);
+        if (fraction >= 1.0)
+            return STAGE_MATURE;
+        if (fraction >= 2.0 / 3.0)
+            return STAGE_GROWING;
+        if (fraction >= 1.0 / 3.0)
+            return STAGE_YOUNG;
+        return STAGE_SPROUT;
+    }
+
+    double Manager::NextStageAt(PlotState const& state) const
+    {
+        Herb const* herb = GetHerbBySeed(state.seed);
+        if (!herb)
+            return 0.0;
+
+        double total = GrowSeconds(*herb);
+        switch (GetStage(state))
+        {
+            case STAGE_SPROUT: return total / 3.0;
+            case STAGE_YOUNG:  return total * 2.0 / 3.0;
+            default:           return total;
+        }
+    }
+
+    uint8 Manager::GetBedType(uint8 bed)
+    {
+        switch (bed)
+        {
+            case 5:  return BED_POND;
+            case 6:  return BED_SHADED;
+            default: return BED_NORMAL;
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Checks
+    // ---------------------------------------------------------------------
+
+    bool Manager::HasPermission(Player* player, Permission permission) const
+    {
+        Guild* guild = sGuildMgr->GetGuildById(player->GetGuildId());
+        if (!guild)
+            return false;
+
+        Guild::Member const* member = guild->GetMember(player->GetGUID());
+        return member && member->IsRankNotLower(uint8(_ranks[permission]));
+    }
+
+    bool Manager::HasExpansion(Player const* player, uint8 expansion) const
+    {
+        if (!expansion)
+            return true;
+
+        uint32 stage = expansion >= 2 ? _stageWotlk : _stageTbc;
+
+        // Without mod-individual-progression nothing is gated
+        if (!sObjectMgr->GetQuestTemplate(PROGRESSION_QUEST_BASE + stage))
+            return true;
+
+        for (uint32 questId = PROGRESSION_QUEST_BASE + stage; questId <= PROGRESSION_QUEST_BASE + PROGRESSION_STAGE_LAST; ++questId)
+            if (player->GetQuestStatus(questId) == QUEST_STATUS_REWARDED)
+                return true;
+
+        return false;
+    }
+
+    bool Manager::IsInGarden(Player* player, Garden*& garden)
+    {
+        garden = nullptr;
+        if (!_enabled || !player->GetGuildId() || player->GetMapId() != MAP_ID || player->GetZoneId() != ZONE_ID)
+            return false;
+
+        garden = GetGarden(player->GetGuildId());
+        return garden && garden->active;
+    }
+
+    uint32 Manager::CountNeedWater(Garden& garden, uint8 bed, uint32 now)
+    {
+        uint32 count = 0;
+        for (auto& [plotId, state] : garden.plots)
+        {
+            auto tmpl = _plotTemplates.find(plotId);
+            if (tmpl == _plotTemplates.end() || !garden.beds.count(tmpl->second.bed))
+                continue;
+            if (bed && tmpl->second.bed != bed)
+                continue;
+
+            Advance(state, now);
+            if (GetStage(state) != STAGE_MATURE && state.waterUntil <= now)
+                ++count;
+        }
+        return count;
+    }
+
+    uint32 Manager::CountEmpty(Garden& garden, uint8 bed) const
+    {
+        uint32 count = 0;
+        for (auto const& [plotId, tmpl] : _plotTemplates)
+            if (tmpl.bed == bed && !garden.plots.count(plotId))
+                ++count;
+        return count;
+    }
+
+    uint32 Manager::WaterAvailable(Player* player, bool /*fromItem*/) const
+    {
+        uint32 water = player->GetItemCount(ITEM_SPRING_WATER);
+        if (Item* can = player->GetItemByEntry(ITEM_WATERING_CAN))
+            water += std::max<int32>(0, can->GetSpellCharges(0));
+        return water;
+    }
+
+    // ---------------------------------------------------------------------
+    // Database
+    // ---------------------------------------------------------------------
+
+    void Manager::SavePlot(uint32 guildId, uint32 plotId, PlotState const& state) const
+    {
+        CharacterDatabase.Execute("REPLACE INTO `guild_garden_plot` (`guild`, `plot`, `seed`, `progress`, `updated_at`, `water_until`) VALUES ({}, {}, {}, {}, {}, {})",
+            guildId, plotId, state.seed, state.progress, state.updatedAt, state.waterUntil);
+    }
+
+    void Manager::DeletePlot(uint32 guildId, uint32 plotId) const
+    {
+        CharacterDatabase.Execute("DELETE FROM `guild_garden_plot` WHERE `guild` = {} AND `plot` = {}", guildId, plotId);
+    }
+
+    // ---------------------------------------------------------------------
+    // Spawning (map 1 update only)
+    // ---------------------------------------------------------------------
+
+    void Manager::Update(Map* map, uint32 diff)
+    {
+        if (!_enabled)
+            return;
+
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        _timer += diff;
+        bool full = _timer >= _updateMs;
+        if (full)
+            _timer = 0;
+
+        for (auto& [guildId, garden] : _gardens)
+        {
+            if (!garden.active && !garden.spawned)
+                continue;
+
+            if (full)
+                CheckVisitors(garden);
+
+            if (!garden.active)
+            {
+                Despawn(garden, map);
+                continue;
+            }
+
+            if (full || garden.dirty || !garden.spawned)
+            {
+                garden.dirty = false; // Refresh may set it again
+                Refresh(garden, map);
+            }
+        }
+    }
+
+    GameObject* Manager::SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground)
+    {
+        if (!sObjectMgr->GetGameObjectTemplate(entry))
+            return nullptr;
+
+        if (ground)
+        {
+            float height = map->GetHeight(phase, x, y, z + 5.0f, true, 15.0f);
+            if (height > INVALID_HEIGHT)
+                z = height;
+        }
+
+        GameObject* go = new GameObject();
+        G3D::Quat rotation = G3D::Quat::fromAxisAngleRotation(G3D::Vector3::unitZ(), o);
+        if (!go->Create(map->GenerateLowGuid<HighGuid::GameObject>(), entry, map, phase, x, y, z, o, rotation, 100, GO_STATE_READY))
+        {
+            delete go;
+            return nullptr;
+        }
+
+        // Not spawned by default and no respawn delay: visible from the start, and gone for good when deleted
+        go->SetSpawnedByDefault(false);
+        go->SetRespawnTime(0);
+        if (!map->AddToMap(go))
+        {
+            delete go;
+            return nullptr;
+        }
+
+        return go;
+    }
+
+    void Manager::RemoveObject(Map* map, ObjectGuid& guid)
+    {
+        if (!guid)
+            return;
+
+        _objects.erase(guid);
+
+        if (guid.IsGameObject())
+        {
+            // Removed at once: Delete() would play the model's despawn animation (the dry mound's is a
+            // sprout springing up), leaving the old object showing beside its replacement
+            if (GameObject* go = map->GetGameObject(guid))
+                go->AddObjectToRemoveList();
+        }
+        else if (Creature* creature = map->GetCreature(guid))
+            creature->AddObjectToRemoveList();
+
+        guid.Clear();
+    }
+
+    void Manager::Despawn(Garden& garden, Map* map)
+    {
+        for (auto& [plotId, spawn] : garden.spawns)
+        {
+            RemoveObject(map, spawn.mound);
+            RemoveObject(map, spawn.crop);
+        }
+        garden.spawns.clear();
+        RemoveObject(map, garden.botanist);
+        RemoveObject(map, garden.barrel);
+        for (ObjectGuid& guid : garden.decor)
+            RemoveObject(map, guid);
+        garden.decor.clear();
+        garden.spawned = false;
+    }
+
+    void Manager::Refresh(Garden& garden, Map* map)
+    {
+        uint32 now = GameTime::GetGameTime().count();
+        uint64 nowMs = GameTime::GetGameTimeMS().count();
+
+        if (!garden.spawned)
+            Despawn(garden, map); // clears objects left in an old phase
+
+        for (auto const& [plotId, tmpl] : _plotTemplates)
+        {
+            PlotSpawn& spawn = garden.spawns[plotId];
+
+            uint32 moundEntry = 0;
+            uint32 cropEntry = 0;
+
+            if (garden.beds.count(tmpl.bed))
+            {
+                moundEntry = GO_MOUND_DRY;
+
+                auto itr = garden.plots.find(plotId);
+                if (itr != garden.plots.end())
+                {
+                    PlotState& state = itr->second;
+                    Advance(state, now);
+
+                    if (state.waterUntil > now)
+                    {
+                        // Stays dry until the splash has played on it
+                        auto wet = garden.wetAt.find(plotId);
+                        if (wet != garden.wetAt.end() && wet->second > nowMs)
+                            garden.dirty = true;
+                        else
+                        {
+                            moundEntry = GO_MOUND_WET;
+                            if (wet != garden.wetAt.end())
+                                garden.wetAt.erase(wet);
+                        }
+                    }
+
+                    Herb const* herb = GetHerbBySeed(state.seed);
+                    switch (GetStage(state))
+                    {
+                        case STAGE_SPROUT: cropEntry = GO_SPROUT; break;
+                        case STAGE_YOUNG:  cropEntry = herb->youngEntry; break;
+                        case STAGE_GROWING: cropEntry = herb->growingEntry; break;
+                        case STAGE_MATURE: cropEntry = herb->matureEntry; break;
+                        default: break;
+                    }
+                }
+            }
+
+            // Objects can vanish (GM commands, map unloads); respawn them
+            if (spawn.mound && !map->GetGameObject(spawn.mound))
+                spawn.mound.Clear(), spawn.moundEntry = 0;
+            if (spawn.crop && !map->GetGameObject(spawn.crop))
+                spawn.crop.Clear(), spawn.cropEntry = 0;
+
+            if (spawn.moundEntry != moundEntry)
+            {
+                RemoveObject(map, spawn.mound);
+                spawn.moundEntry = 0;
+                if (moundEntry)
+                    if (GameObject* go = SpawnObject(map, moundEntry, garden.phase, tmpl.x, tmpl.y, tmpl.z, tmpl.o, true))
+                    {
+                        spawn.mound = go->GetGUID();
+                        spawn.moundEntry = moundEntry;
+                        _objects[spawn.mound] = { garden.guildId, plotId };
+                    }
+            }
+
+            // A freshly planted seedling appears as the sprouting effect ends
+            auto sprout = garden.sproutAt.find(plotId);
+            if (sprout != garden.sproutAt.end())
+            {
+                if (sprout->second > nowMs && cropEntry == GO_SPROUT)
+                {
+                    cropEntry = 0;
+                    garden.dirty = true; // look again on the next update
+                }
+                else
+                    garden.sproutAt.erase(sprout);
+            }
+
+            if (spawn.cropEntry != cropEntry)
+            {
+                RemoveObject(map, spawn.crop);
+                spawn.cropEntry = 0;
+                if (cropEntry)
+                    if (GameObject* go = SpawnObject(map, cropEntry, garden.phase, tmpl.x, tmpl.y, tmpl.z, tmpl.o, true))
+                    {
+                        spawn.crop = go->GetGUID();
+                        spawn.cropEntry = cropEntry;
+                        _objects[spawn.crop] = { garden.guildId, plotId };
+                    }
+            }
+        }
+
+        if (garden.respawnExtras)
+        {
+            RemoveObject(map, garden.botanist);
+            RemoveObject(map, garden.barrel);
+            garden.respawnExtras = false;
+        }
+
+        // Rain Barrel
+        if (garden.barrel && !map->GetGameObject(garden.barrel))
+            garden.barrel.Clear();
+        if (!garden.barrel)
+        {
+            auto itr = _spawnTemplates.find(GO_RAIN_BARREL);
+            if (itr != _spawnTemplates.end())
+                if (GameObject* go = SpawnObject(map, GO_RAIN_BARREL, garden.phase, itr->second.x, itr->second.y, itr->second.z, itr->second.o, false))
+                {
+                    garden.barrel = go->GetGUID();
+                    _objects[garden.barrel] = { garden.guildId, 0 };
+                }
+        }
+
+        // Decorations
+        if (garden.decor.size() != _decor.size())
+        {
+            for (ObjectGuid& guid : garden.decor)
+                RemoveObject(map, guid);
+            garden.decor.assign(_decor.size(), ObjectGuid::Empty);
+        }
+        for (size_t i = 0; i < _decor.size(); ++i)
+        {
+            if (garden.decor[i] && map->GetGameObject(garden.decor[i]))
+                continue;
+
+            DecorTemplate const& decor = _decor[i];
+            garden.decor[i].Clear();
+            if (GameObject* go = SpawnObject(map, decor.entry, garden.phase, decor.x, decor.y, decor.z, decor.o, false))
+                garden.decor[i] = go->GetGUID();
+        }
+
+        // Botanist
+        if (garden.botanist && !map->GetCreature(garden.botanist))
+            garden.botanist.Clear();
+        if (!garden.botanist)
+        {
+            auto itr = _spawnTemplates.find(NPC_BOTANIST);
+            if (itr != _spawnTemplates.end() && sObjectMgr->GetCreatureTemplate(NPC_BOTANIST))
+            {
+                Creature* creature = new Creature();
+                if (creature->Create(map->GenerateLowGuid<HighGuid::Unit>(), map, garden.phase, NPC_BOTANIST, 0, itr->second.x, itr->second.y, itr->second.z, itr->second.o))
+                {
+                    creature->SetHomePosition(itr->second.x, itr->second.y, itr->second.z, itr->second.o);
+                    if (map->AddToMap(creature))
+                    {
+                        garden.botanist = creature->GetGUID();
+                        _objects[garden.botanist] = { garden.guildId, 0 };
+                    }
+                    else
+                        delete creature;
+                }
+                else
+                    delete creature;
+            }
+        }
+
+        garden.spawned = true;
+    }
+
+    // ---------------------------------------------------------------------
+    // Gossip
+    // ---------------------------------------------------------------------
+
+    bool Manager::PlotGossipHello(Player* player, GameObject* go)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto obj = _objects.find(go->GetGUID());
+        if (obj == _objects.end())
+            return true;
+
+        uint32 guildId = obj->second.first;
+        uint32 plotId = obj->second.second;
+        Garden* garden = GetGarden(guildId);
+        auto tmpl = _plotTemplates.find(plotId);
+        if (!garden || tmpl == _plotTemplates.end())
+            return true;
+
+        if (player->GetGuildId() != guildId)
+        {
+            Tell(player, "This garden belongs to another guild.");
+            return true;
+        }
+
+        SendPlotMenu(player, go, *garden, plotId, -1);
+        return true;
+    }
+
+    void Manager::SendPlotMenu(Player* player, GameObject* go, Garden& garden, uint32 plotId, int32 tier)
+    {
+        uint8 bed = _plotTemplates[plotId].bed;
+        uint8 bedType = GetBedType(bed);
+        uint32 now = GameTime::GetGameTime().count();
+
+        ClearGossipMenuFor(player);
+
+        // One tier's seeds
+        if (tier >= 0)
+        {
+            for (Herb const& herb : _herbs)
+                if (herb.tier == tier && herb.bedType == bedType)
+                    if (uint32 count = player->GetItemCount(herb.seed))
+                        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+                            Acore::StringFormat("Plant this bed: {} Seed ({} in your bags)", herb.name, count),
+                            plotId, ACTION_PLANT_BASE + herb.index);
+
+            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Back", plotId, ACTION_BACK);
+            SendGossipMenuFor(player, NPC_TEXT_PLOT, go->GetGUID());
+            return;
+        }
+
+        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Inspect this plot", plotId, ACTION_INSPECT);
+
+        if (HasPermission(player, PERM_PLANT) && CountEmpty(garden, bed))
+        {
+            std::vector<Herb const*> seeds;
+            for (Herb const& herb : _herbs)
+                if (herb.bedType == bedType && player->GetItemCount(herb.seed))
+                    seeds.push_back(&herb);
+
+            // The seed this player planted last, first
+            auto last = _lastSeed.find(player->GetGUID());
+            if (last != _lastSeed.end())
+                if (Herb const* herb = GetHerbBySeed(last->second))
+                    if (herb->bedType == bedType)
+                        if (uint32 count = player->GetItemCount(herb->seed))
+                            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+                                Acore::StringFormat("Plant again: {} Seed ({} in your bags)", herb->name, count),
+                                plotId, ACTION_PLANT_BASE + herb->index);
+
+            if (seeds.size() <= MAX_SEEDS_LISTED)
+            {
+                for (Herb const* herb : seeds)
+                    AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+                        Acore::StringFormat("Plant this bed: {} Seed ({} in your bags)", herb->name, player->GetItemCount(herb->seed)),
+                        plotId, ACTION_PLANT_BASE + herb->index);
+            }
+            else
+            {
+                // Too many kinds to list: one line per tier that has seeds
+                char const* const tierNames[7] = { "Starter", "Low", "Mid", "High", "Top", "Outland", "Northrend" };
+                std::set<uint8> tiers;
+                for (Herb const* herb : seeds)
+                    tiers.insert(herb->tier);
+                for (uint8 t : tiers)
+                    AddGossipItemFor(player, GOSSIP_ICON_TALK, Acore::StringFormat("Plant this bed: {} seeds...", tierNames[t]), plotId, ACTION_TIER_BASE + t);
+            }
+        }
+
+        if (HasPermission(player, PERM_TEND))
+        {
+            if (CountNeedWater(garden, bed, now))
+                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Water this bed", plotId, ACTION_WATER_BED);
+            if (CountNeedWater(garden, 0, now))
+                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Water the entire garden", plotId, ACTION_WATER_GARDEN);
+        }
+
+        SendGossipMenuFor(player, NPC_TEXT_PLOT, go->GetGUID());
+    }
+
+    bool Manager::PlotGossipSelect(Player* player, GameObject* go, uint32 sender, uint32 action)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto obj = _objects.find(go->GetGUID());
+        Garden* garden = obj != _objects.end() && player->GetGuildId() == obj->second.first ? GetGarden(obj->second.first) : nullptr;
+        auto tmpl = _plotTemplates.find(sender);
+        if (!garden || tmpl == _plotTemplates.end())
+        {
+            CloseGossipMenuFor(player);
+            return true;
+        }
+
+        // Moving between the menu's pages keeps it open
+        if (action == ACTION_BACK || (action >= ACTION_TIER_BASE && action < ACTION_TIER_BASE + 7))
+        {
+            SendPlotMenu(player, go, *garden, sender, action == ACTION_BACK ? -1 : int32(action - ACTION_TIER_BASE));
+            return true;
+        }
+
+        CloseGossipMenuFor(player);
+
+        uint8 bed = tmpl->second.bed;
+
+        if (action == ACTION_INSPECT)
+        {
+            SendInspect(player, *garden, sender);
+            return true;
+        }
+
+        if (action == ACTION_WATER_BED || action == ACTION_WATER_GARDEN)
+        {
+            _pendingBed[player->GetGUID()] = action == ACTION_WATER_BED ? bed : 0;
+            player->CastSpell(player, action == ACTION_WATER_BED ? SPELL_WATER_BED : SPELL_WATER_GARDEN, false);
+            return true;
+        }
+
+        if (action >= ACTION_PLANT_BASE && action < ACTION_PLANT_BASE + _herbs.size())
+        {
+            // Planting is a short cast (kneeling); the seeds go in when it finishes
+            _pendingPlant[player->GetGUID()] = { bed, action - ACTION_PLANT_BASE };
+            player->CastSpell(player, SPELL_PLANT, false);
+            return true;
+        }
+
+        return true;
+    }
+
+    bool Manager::CanPlant(Player* player)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto pending = _pendingPlant.find(player->GetGUID());
+        if (pending == _pendingPlant.end())
+            return false;
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+        {
+            Tell(player, "You can only plant in your guild's garden, at your guild house.");
+            return false;
+        }
+
+        if (!HasPermission(player, PERM_PLANT))
+        {
+            Tell(player, "Your guild rank can't plant in the garden.");
+            return false;
+        }
+
+        uint8 bed = uint8(pending->second.first);
+        Herb const& herb = _herbs[pending->second.second];
+        if (herb.bedType != GetBedType(bed))
+        {
+            Tell(player, Acore::StringFormat("{} doesn't grow in this bed.", herb.name));
+            return false;
+        }
+
+        if (!HasExpansion(player, herb.expansion))
+        {
+            Tell(player, "You don't know how to tend this plant yet.");
+            return false;
+        }
+
+        if (player->GetSkillValue(SKILL_HERBALISM) < herb.reqSkill)
+        {
+            Tell(player, Acore::StringFormat("You need {} Herbalism to grow {}.", herb.reqSkill, herb.name));
+            return false;
+        }
+
+        if (!player->HasItemCount(herb.seed, 1))
+        {
+            Tell(player, Acore::StringFormat("You have no {} Seeds.", herb.name));
+            return false;
+        }
+
+        if (!CountEmpty(*garden, bed))
+        {
+            Tell(player, "This bed is already planted.");
+            return false;
+        }
+
+        return true;
+    }
+
+    void Manager::Plant(Player* player)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto pending = _pendingPlant.find(player->GetGUID());
+        if (pending == _pendingPlant.end())
+            return;
+
+        uint8 bed = uint8(pending->second.first);
+        Herb const& herb = _herbs[pending->second.second];
+        _pendingPlant.erase(pending);
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+            return;
+
+        uint32 now = GameTime::GetGameTime().count();
+        uint32 planted = 0;
+        for (auto const& [plotId, plot] : _plotTemplates)
+        {
+            if (plot.bed != bed || garden->plots.count(plotId))
+                continue;
+            if (!player->HasItemCount(herb.seed, 1))
+                break;
+
+            player->DestroyItemCount(herb.seed, 1, true);
+
+            PlotState state;
+            state.seed = herb.seed;
+            state.updatedAt = now;
+            garden->plots[plotId] = state;
+            SavePlot(garden->guildId, plotId, state);
+            ++planted;
+
+            // The dry mound's despawn animation is a sprout springing up: replace the mound with
+            // that animation (a fresh one appears in its place), and show the seedling as it ends
+            garden->sproutAt[plotId] = GameTime::GetGameTimeMS().count() + _sproutDelayMs;
+            auto spawn = garden->spawns.find(plotId);
+            if (spawn != garden->spawns.end() && spawn->second.mound)
+            {
+                if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
+                {
+                    _objects.erase(mound->GetGUID());
+                    mound->SetRespawnTime(0);
+                    mound->Delete();
+                }
+                spawn->second.mound.Clear();
+                spawn->second.moundEntry = 0;
+            }
+        }
+
+        if (planted)
+        {
+            _lastSeed[player->GetGUID()] = herb.seed;
+            Tell(player, Acore::StringFormat("You plant {} {} Seed{}.", planted, herb.name, planted > 1 ? "s" : ""));
+            garden->dirty = true;
+        }
+    }
+
+    void Manager::SendInspect(Player* player, Garden& garden, uint32 plotId)
+    {
+        // GMs see the plot number, for .garden plot
+        std::string prefix = player->GetSession()->GetSecurity() >= SEC_GAMEMASTER ? Acore::StringFormat("Plot {}: ", plotId) : "";
+
+        auto itr = garden.plots.find(plotId);
+        if (itr == garden.plots.end())
+        {
+            Tell(player, prefix + "This plot is empty.");
+            return;
+        }
+
+        uint32 now = GameTime::GetGameTime().count();
+        PlotState& state = itr->second;
+        Advance(state, now);
+
+        Herb const* herb = GetHerbBySeed(state.seed);
+        Stage stage = GetStage(state);
+        double total = GrowSeconds(*herb);
+        uint32 percent = uint32(std::floor(state.progress * 100.0 / total));
+
+        std::string text = Acore::StringFormat("{}: {}% grown ({}).", herb->name, std::min<uint32>(percent, 100), STAGE_NAMES[stage]);
+
+        if (stage != STAGE_MATURE)
+        {
+            double left = NextStageAt(state) - state.progress;
+
+            // Real time left, counting the water still in the soil
+            double wetLeft = state.waterUntil > now ? double(state.waterUntil - now) : 0.0;
+            double seconds = left <= wetLeft * _waterSpeed ? left / _waterSpeed : wetLeft + (left - wetLeft * _waterSpeed);
+            text += Acore::StringFormat(" {} in {}.", NEXT_STAGE_NAMES[stage], FormatTime(uint32(std::ceil(seconds))));
+
+            if (state.waterUntil > now)
+                text += Acore::StringFormat(" Watered for {}.", FormatTime(state.waterUntil - now));
+            else
+                text += " Needs water.";
+        }
+
+        Tell(player, prefix + text);
+    }
+
+    bool Manager::BarrelGossipHello(Player* player, GameObject* go)
+    {
+        ClearGossipMenuFor(player);
+        if (Item* can = player->GetItemByEntry(ITEM_WATERING_CAN))
+        {
+            if (uint32(std::max<int32>(0, can->GetSpellCharges(0))) < _canCharges)
+                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Refill your Guild Watering Can", 0, ACTION_REFILL);
+        }
+        SendGossipMenuFor(player, NPC_TEXT_BARREL, go->GetGUID());
+        return true;
+    }
+
+    bool Manager::BarrelGossipSelect(Player* player, GameObject* /*go*/, uint32 action)
+    {
+        CloseGossipMenuFor(player);
+        if (action == ACTION_REFILL)
+            player->CastSpell(player, SPELL_REFILL_CAN, false);
+        return true;
+    }
+
+    bool Manager::CropGossipHello(Player* player, GameObject* go)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto obj = _objects.find(go->GetGUID());
+        if (obj == _objects.end())
+            return true;
+
+        if (player->GetGuildId() != obj->second.first)
+        {
+            Tell(player, "This garden belongs to another guild.");
+            return true;
+        }
+
+        if (!HasPermission(player, PERM_HARVEST))
+        {
+            Tell(player, "Your guild rank can't harvest the garden.");
+            return true;
+        }
+
+        auto herb = _herbByMature.find(go->GetEntry());
+        if (herb != _herbByMature.end() && !HasExpansion(player, _herbs[herb->second].expansion))
+        {
+            Tell(player, "You don't know how to tend this plant yet.");
+            return true;
+        }
+
+        return false; // gather as normal
+    }
+
+    // ---------------------------------------------------------------------
+    // Loot
+    // ---------------------------------------------------------------------
+
+    void Manager::OnLootStateChanged(GameObject* go, uint32 state, Unit* unit)
+    {
+        if (!_enabled || go->GetGoType() != GAMEOBJECT_TYPE_CHEST)
+            return;
+
+        if (state != GO_ACTIVATED && state != GO_JUST_DEACTIVATED)
+            return;
+
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto mature = _herbByMature.find(go->GetEntry());
+
+        if (state == GO_ACTIVATED)
+        {
+            Player* player = unit ? unit->ToPlayer() : nullptr;
+            if (!player)
+                return;
+
+            // Only once per loot generation (a partly looted node is set active again on release)
+            uint32 generated = go->GetLootGenerationTime();
+            auto handled = _lootGenerated.find(go->GetGUID());
+            if (handled != _lootGenerated.end() && handled->second == generated)
+                return;
+            _lootGenerated[go->GetGUID()] = generated;
+
+            if (mature != _herbByMature.end())
+            {
+                Herb const& herb = _herbs[mature->second];
+                if (roll_chance_f(_seedChanceHarvest))
+                    go->loot.AddItem(LootStoreItem(herb.seed, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1));
+                return;
+            }
+
+            if (!IsHerbNode(go))
+                return;
+
+            for (LootItem const& item : go->loot.items)
+            {
+                auto herb = _herbByItem.find(item.itemid);
+                if (herb == _herbByItem.end())
+                    continue;
+
+                if (roll_chance_f(_seedChanceWorld))
+                    go->loot.AddItem(LootStoreItem(_herbs[herb->second].seed, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1));
+                break;
+            }
+            return;
+        }
+
+        // Fully looted: a garden crop is harvested
+        _lootGenerated.erase(go->GetGUID());
+        if (mature == _herbByMature.end())
+            return;
+
+        auto obj = _objects.find(go->GetGUID());
+        if (obj == _objects.end())
+            return;
+
+        uint32 guildId = obj->second.first;
+        uint32 plotId = obj->second.second;
+        _objects.erase(obj);
+
+        if (Garden* garden = GetGarden(guildId))
+        {
+            garden->plots.erase(plotId);
+            DeletePlot(guildId, plotId);
+
+            auto spawn = garden->spawns.find(plotId);
+            if (spawn != garden->spawns.end() && spawn->second.crop == go->GetGUID())
+            {
+                spawn->second.crop.Clear();
+                spawn->second.cropEntry = 0;
+            }
+            garden->dirty = true;
+        }
+
+        go->SetRespawnTime(0);
+        go->Delete();
+    }
+
+    // ---------------------------------------------------------------------
+    // Watering
+    // ---------------------------------------------------------------------
+
+    bool Manager::CanWater(Player* player, uint32 spellId, bool fromItem)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+        {
+            Tell(player, "You can only water your guild's garden, at your guild house.");
+            return false;
+        }
+
+        if (!HasPermission(player, PERM_TEND))
+        {
+            Tell(player, "Your guild rank can't tend the garden.");
+            return false;
+        }
+
+        uint8 bed = 0;
+        if (spellId == SPELL_WATER_BED)
+        {
+            auto itr = _pendingBed.find(player->GetGUID());
+            if (itr == _pendingBed.end())
+                return false;
+            bed = itr->second;
+        }
+
+        if (!CountNeedWater(*garden, bed, GameTime::GetGameTime().count()))
+        {
+            Tell(player, "Nothing here needs water right now.");
+            return false;
+        }
+
+        if (!WaterAvailable(player, fromItem))
+        {
+            Tell(player, "You have no water. Refill your Guild Watering Can at the rain barrel, or carry Refreshing Spring Water.");
+            return false;
+        }
+
+        return true;
+    }
+
+    void Manager::Water(Player* player, uint32 spellId, bool fromItem)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+            return;
+
+        uint8 bed = 0;
+        if (spellId == SPELL_WATER_BED)
+        {
+            auto itr = _pendingBed.find(player->GetGUID());
+            if (itr == _pendingBed.end())
+                return;
+            bed = itr->second;
+        }
+        _pendingBed.erase(player->GetGUID());
+
+        uint32 now = GameTime::GetGameTime().count();
+
+        Item* can = player->GetItemByEntry(ITEM_WATERING_CAN);
+        uint32 canWater = can ? uint32(std::max<int32>(0, can->GetSpellCharges(0))) : 0;
+        uint32 springWater = player->GetItemCount(ITEM_SPRING_WATER);
+
+        uint32 fromCan = 0;
+        uint32 fromSpring = 0;
+        for (auto& [plotId, state] : garden->plots)
+        {
+            auto tmpl = _plotTemplates.find(plotId);
+            if (tmpl == _plotTemplates.end() || !garden->beds.count(tmpl->second.bed))
+                continue;
+            if (bed && tmpl->second.bed != bed)
+                continue;
+
+            Advance(state, now);
+            if (GetStage(state) == STAGE_MATURE || state.waterUntil > now)
+                continue;
+
+            if (fromCan < canWater)
+                ++fromCan;
+            else if (fromSpring < springWater)
+                ++fromSpring;
+            else
+                break;
+
+            // Watered until the plant reaches its next stage
+            state.waterUntil = now + uint32(std::ceil((NextStageAt(state) - state.progress) / _waterSpeed)) + 1;
+            SavePlot(garden->guildId, plotId, state);
+
+            // Splash on the dry mound (one the client already knows), then it turns wet
+            auto spawn = garden->spawns.find(plotId);
+            if (spawn != garden->spawns.end())
+                if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
+                    Splash(mound);
+            garden->wetAt[plotId] = GameTime::GetGameTimeMS().count() + _wetDelayMs;
+        }
+
+        // A cast from the can itself also has the core take one charge afterwards
+        if (can)
+        {
+            int32 charges = int32(canWater - fromCan) + (fromItem ? 1 : 0);
+            can->SetSpellCharges(0, charges);
+            can->SetState(ITEM_CHANGED, player);
+        }
+
+        if (fromSpring)
+            player->DestroyItemCount(ITEM_SPRING_WATER, fromSpring, true);
+
+        uint32 watered = fromCan + fromSpring;
+        if (watered)
+        {
+            Tell(player, Acore::StringFormat("You water {} plot{}.", watered, watered > 1 ? "s" : ""));
+            garden->dirty = true;
+        }
+        else
+            Tell(player, "Nothing was watered.");
+    }
+
+    bool Manager::CanRefill(Player* player)
+    {
+        Item* can = player->GetItemByEntry(ITEM_WATERING_CAN);
+        if (!can)
+        {
+            Tell(player, "You need a Guild Watering Can. The Guild Botanist sells them.");
+            return false;
+        }
+
+        if (uint32(std::max<int32>(0, can->GetSpellCharges(0))) >= _canCharges)
+        {
+            Tell(player, "Your Guild Watering Can is already full.");
+            return false;
+        }
+
+        return true;
+    }
+
+    void Manager::Refill(Player* player)
+    {
+        if (Item* can = player->GetItemByEntry(ITEM_WATERING_CAN))
+        {
+            can->SetSpellCharges(0, int32(_canCharges));
+            can->SetState(ITEM_CHANGED, player);
+            Tell(player, "You refill your Guild Watering Can.");
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // GM commands
+    // ---------------------------------------------------------------------
+
+    bool Manager::GrowAll(Player* player, bool full)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        Garden* garden = player->GetGuildId() ? GetGarden(player->GetGuildId()) : nullptr;
+        if (!garden)
+            return false;
+
+        uint32 now = GameTime::GetGameTime().count();
+        for (auto& [plotId, state] : garden->plots)
+        {
+            Herb const* herb = GetHerbBySeed(state.seed);
+            if (!herb)
+                continue;
+
+            Advance(state, now);
+            double total = GrowSeconds(*herb);
+            state.progress = full ? total : std::max(state.progress, NextStageAt(state));
+            state.updatedAt = now;
+            state.waterUntil = std::min(state.waterUntil, now); // water lasts until the next stage
+            SavePlot(garden->guildId, plotId, state);
+        }
+
+        garden->dirty = true;
+        return true;
+    }
+
+    bool Manager::SetBed(Player* player, uint8 bed, bool owned)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        if (bed <= BED_FIRST || bed > BED_LAST || !player->GetGuildId())
+            return false;
+
+        uint32 phase = 0;
+        if (!GetHouse(player->GetGuildId(), phase))
+            return false;
+
+        Garden* garden = LoadGarden(player->GetGuildId(), phase);
+        if (owned)
+        {
+            garden->beds.insert(bed);
+            CharacterDatabase.Execute("REPLACE INTO `guild_garden_bed` (`guild`, `bed`) VALUES ({}, {})", garden->guildId, bed);
+        }
+        else
+        {
+            garden->beds.erase(bed);
+            CharacterDatabase.Execute("DELETE FROM `guild_garden_bed` WHERE `guild` = {} AND `bed` = {}", garden->guildId, bed);
+        }
+
+        garden->dirty = true;
+        return true;
+    }
+
+    bool Manager::MovePlot(Player* player, uint32 plotId)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto itr = _plotTemplates.find(plotId);
+        if (itr == _plotTemplates.end())
+            return false;
+
+        PlotTemplate& plot = itr->second;
+        plot.x = player->GetPositionX();
+        plot.y = player->GetPositionY();
+        plot.z = player->GetPositionZ();
+        plot.o = player->GetOrientation();
+
+        WorldDatabase.Execute("UPDATE `guild_garden_plot_position` SET `x` = {}, `y` = {}, `z` = {}, `o` = {} WHERE `id` = {}", plot.x, plot.y, plot.z, plot.o, plotId);
+
+        // Respawn this plot everywhere
+        for (auto& [guildId, garden] : _gardens)
+        {
+            auto spawn = garden.spawns.find(plotId);
+            if (spawn != garden.spawns.end())
+            {
+                spawn->second.moundEntry = uint32(-1);
+                spawn->second.cropEntry = uint32(-1);
+            }
+            garden.dirty = true;
+        }
+        return true;
+    }
+
+    void Manager::PlayKit(GameObject* go, uint32 kit) const
+    {
+        // Objects don't play visual kits sent to them: play it on an invisible helper standing there,
+        // once the client has had a moment to learn about the helper
+        TempSummon* helper = go->GetMap()->SummonCreature(NPC_VISUAL_HELPER, go->GetPosition(), nullptr, 4000);
+        if (!helper)
+            return;
+
+        helper->SetPhaseMask(go->GetPhaseMask(), true);
+        helper->m_Events.AddEventAtOffset([helper, kit]() { helper->SendPlaySpellVisual(kit); }, 500ms);
+    }
+
+    void Manager::Splash(GameObject* mound) const
+    {
+        if (_waterKit)
+            PlayKit(mound, _waterKit);
+    }
+
+    bool Manager::PlayKitNearest(Player* player, uint32 kit)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        Garden* garden = player->GetGuildId() ? GetGarden(player->GetGuildId()) : nullptr;
+        if (!garden)
+            return false;
+
+        GameObject* nearest = nullptr;
+        for (auto& [plotId, spawn] : garden->spawns)
+            if (GameObject* mound = spawn.mound ? player->GetMap()->GetGameObject(spawn.mound) : nullptr)
+                if (!nearest || player->GetDistance(mound) < player->GetDistance(nearest))
+                    nearest = mound;
+
+        if (!nearest)
+            return false;
+
+        PlayKit(nearest, kit);
+        return true;
+    }
+
+    bool Manager::ResetBeds(Player* player, uint8 bed)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        Garden* garden = player->GetGuildId() ? GetGarden(player->GetGuildId()) : nullptr;
+        if (!garden)
+            return false;
+
+        for (auto itr = garden->plots.begin(); itr != garden->plots.end();)
+        {
+            auto tmpl = _plotTemplates.find(itr->first);
+            if (bed && (tmpl == _plotTemplates.end() || tmpl->second.bed != bed))
+            {
+                ++itr;
+                continue;
+            }
+
+            DeletePlot(garden->guildId, itr->first);
+            garden->sproutAt.erase(itr->first);
+            garden->wetAt.erase(itr->first);
+            itr = garden->plots.erase(itr);
+        }
+
+        garden->dirty = true;
+        return true;
+    }
+
+    bool Manager::MoveSpawn(Player* player, uint32 entry)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        SpawnTemplate& spawn = _spawnTemplates[entry];
+        spawn.x = player->GetPositionX();
+        spawn.y = player->GetPositionY();
+        spawn.z = player->GetPositionZ();
+        spawn.o = player->GetOrientation();
+        spawn.set = true;
+
+        WorldDatabase.Execute("REPLACE INTO `guild_garden_spawn` (`entry`, `x`, `y`, `z`, `o`) VALUES ({}, {}, {}, {}, {})", entry, spawn.x, spawn.y, spawn.z, spawn.o);
+
+        for (auto& [guildId, garden] : _gardens)
+        {
+            garden.respawnExtras = true;
+            garden.dirty = true;
+        }
+        return true;
+    }
+}
