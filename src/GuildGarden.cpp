@@ -113,7 +113,7 @@ namespace GuildGarden
         _stageTbc = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.TBC", 8);
         _stageWotlk = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.WotLK", 13);
         _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
-        _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 3000);
+        _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 4000);
     }
 
     void Manager::LoadData()

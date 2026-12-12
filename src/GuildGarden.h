@@ -250,7 +250,7 @@ namespace GuildGarden
         uint32 _stageTbc = 8;
         uint32 _stageWotlk = 13;
         uint32 _updateMs = 30000;
-        uint32 _sproutDelayMs = 3000;
+        uint32 _sproutDelayMs = 4000;
     };
 }
 

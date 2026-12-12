@@ -110,17 +110,17 @@ BED_AREA = ((16268.06, 16298.36, 14.99), (16285.24, 16317.02, 12.41))
 POND = (16195.87, 16220.31, -1.28, 2.531)
 SHADED = (16302.77, 16245.79, 24.86, 5.272)
 BOTANIST = (16272.45, 16327.31, 13.61, 5.025)
+PLOT_ORIENTATION = 6.217   # along the lodge wall: rows run this way, and every mound faces it
 DECOR = [
-    (186615, 16269.144, 16322.167, 14.022),   # Water Buckets, by the Rain Barrel
-    (180651, 16267.125, 16301.610, 14.825),   # Shovel
-    (161752, 16267.328, 16302.478, 14.726),   # Tool Bucket
-    (24538, 16271.544, 16328.334, 13.471),    # Wooden Bench
-    (180768, 16270.579, 16328.768, 13.394),   # Lantern
+    (186615, 16269.144, 16322.167, 14.022, PLOT_ORIENTATION),   # Water Buckets, by the Rain Barrel
+    (180651, 16267.125, 16301.610, 14.825, PLOT_ORIENTATION),   # Shovel
+    (161752, 16267.328, 16302.478, 14.726, PLOT_ORIENTATION),   # Tool Bucket
+    (24538, 16271.544, 16328.334, 13.471, 4.890),  # Wooden Bench, behind the Botanist
+    (180768, 16270.579, 16328.768, 13.394, PLOT_ORIENTATION),   # Lantern
 ]
 BARREL = (16269.55, 16324.90, 13.81, 4.943)
 PLOT_SPACING = 3.0
 BED_SPACING = 4.5
-PLOT_ORIENTATION = 6.217   # along the lodge wall: rows run this way, and every mound faces it
 YOUNG_SCALE = 0.4         # young plants, against the herb's size in the world
 GROWING_SCALE = 0.7       # growing plants, the stage before ready to harvest
 
@@ -340,7 +340,7 @@ def write_sql(spell, rows, path):
     w('(%d, %.2f, %.2f, %.2f, %.3f),' % ((NPC_BOTANIST,) + BOTANIST))
     w('(%d, %.2f, %.2f, %.2f, %.3f);' % ((GO_BARREL,) + BARREL))
     w('INSERT IGNORE INTO `guild_garden_decor` (`id`, `entry`, `x`, `y`, `z`, `o`) VALUES')
-    w(',\n'.join('(%d, %d, %.3f, %.3f, %.3f, %.3f)' % ((i + 1,) + d + (PLOT_ORIENTATION,)) for i, d in enumerate(DECOR)) + ';')
+    w(',\n'.join('(%d, %d, %.3f, %.3f, %.3f, %.3f)' % ((i + 1,) + d) for i, d in enumerate(DECOR)) + ';')
     w('')
 
     # Objects
