@@ -33,7 +33,8 @@ namespace GuildGarden
         constexpr uint32 PROGRESSION_QUEST_BASE = 66000;
         constexpr uint32 PROGRESSION_STAGE_LAST = 18;
 
-        char const* const STAGE_NAMES[] = { "empty", "sprout", "young plant", "ready to harvest" };
+        char const* const STAGE_NAMES[] = { "empty", "sprout", "young plant", "growing", "ready to harvest" };
+        char const* const NEXT_STAGE_NAMES[] = { "", "Young plant", "Growing", "Ready", "" };
 
         std::string FormatTime(uint32 seconds)
         {
@@ -112,6 +113,7 @@ namespace GuildGarden
         _stageTbc = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.TBC", 8);
         _stageWotlk = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.WotLK", 13);
         _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
+        _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 3000);
     }
 
     void Manager::LoadData()
@@ -125,7 +127,7 @@ namespace GuildGarden
         _plotTemplates.clear();
         _spawnTemplates.clear();
 
-        if (QueryResult result = WorldDatabase.Query("SELECT `seed`, `herb`, `young_entry`, `mature_entry`, `tier`, `expansion`, `bed_type`, `name` FROM `guild_garden_herb` ORDER BY `seed`"))
+        if (QueryResult result = WorldDatabase.Query("SELECT `seed`, `herb`, `young_entry`, `mature_entry`, `tier`, `expansion`, `bed_type`, `name`, `growing_entry` FROM `guild_garden_herb` ORDER BY `seed`"))
         {
             do
             {
@@ -140,9 +142,10 @@ namespace GuildGarden
                 herb.expansion = fields[5].Get<uint8>();
                 herb.bedType = fields[6].Get<uint8>();
                 herb.name = fields[7].Get<std::string>();
+                herb.growingEntry = fields[8].Get<uint32>();
 
                 GameObjectTemplate const* mature = sObjectMgr->GetGameObjectTemplate(herb.matureEntry);
-                if (!mature || !sObjectMgr->GetItemTemplate(herb.seed) || !sObjectMgr->GetGameObjectTemplate(herb.youngEntry))
+                if (!mature || !sObjectMgr->GetItemTemplate(herb.seed) || !sObjectMgr->GetGameObjectTemplate(herb.youngEntry) || !sObjectMgr->GetGameObjectTemplate(herb.growingEntry))
                 {
                     LOG_ERROR("module", "mod-guild-garden: herb {} (seed {}) is missing its seed item or objects, skipped.", herb.name, herb.seed);
                     continue;
@@ -354,9 +357,26 @@ namespace GuildGarden
         double fraction = state.progress / GrowSeconds(*herb);
         if (fraction >= 1.0)
             return STAGE_MATURE;
-        if (fraction >= 0.5)
+        if (fraction >= 2.0 / 3.0)
+            return STAGE_GROWING;
+        if (fraction >= 1.0 / 3.0)
             return STAGE_YOUNG;
         return STAGE_SPROUT;
+    }
+
+    double Manager::NextStageAt(PlotState const& state) const
+    {
+        Herb const* herb = GetHerbBySeed(state.seed);
+        if (!herb)
+            return 0.0;
+
+        double total = GrowSeconds(*herb);
+        switch (GetStage(state))
+        {
+            case STAGE_SPROUT: return total / 3.0;
+            case STAGE_YOUNG:  return total * 2.0 / 3.0;
+            default:           return total;
+        }
     }
 
     uint8 Manager::GetBedType(uint8 bed)
@@ -600,6 +620,7 @@ namespace GuildGarden
                     {
                         case STAGE_SPROUT: cropEntry = GO_SPROUT; break;
                         case STAGE_YOUNG:  cropEntry = herb->youngEntry; break;
+                        case STAGE_GROWING: cropEntry = herb->growingEntry; break;
                         case STAGE_MATURE: cropEntry = herb->matureEntry; break;
                         default: break;
                     }
@@ -856,7 +877,7 @@ namespace GuildGarden
 
                 // The dry mound's despawn animation is a sprout springing up: replace the mound with
                 // that animation (a fresh one appears in its place), and show the seedling as it ends
-                garden->sproutAt[plotId] = GameTime::GetGameTimeMS().count() + SPROUT_DELAY_MS;
+                garden->sproutAt[plotId] = GameTime::GetGameTimeMS().count() + _sproutDelayMs;
                 auto spawn = garden->spawns.find(plotId);
                 if (spawn != garden->spawns.end() && spawn->second.mound)
                 {
@@ -907,13 +928,12 @@ namespace GuildGarden
 
         if (stage != STAGE_MATURE)
         {
-            double target = stage == STAGE_SPROUT ? total * 0.5 : total;
-            double left = target - state.progress;
+            double left = NextStageAt(state) - state.progress;
 
             // Real time left, counting the water still in the soil
             double wetLeft = state.waterUntil > now ? double(state.waterUntil - now) : 0.0;
             double seconds = left <= wetLeft * _waterSpeed ? left / _waterSpeed : wetLeft + (left - wetLeft * _waterSpeed);
-            text += Acore::StringFormat(" {} in {}.", stage == STAGE_SPROUT ? "Young plant" : "Ready", FormatTime(uint32(std::ceil(seconds))));
+            text += Acore::StringFormat(" {} in {}.", NEXT_STAGE_NAMES[stage], FormatTime(uint32(std::ceil(seconds))));
 
             if (state.waterUntil > now)
                 text += Acore::StringFormat(" Watered for {}.", FormatTime(state.waterUntil - now));
@@ -1149,9 +1169,7 @@ namespace GuildGarden
                 break;
 
             // Watered until the plant reaches its next stage
-            double total = GrowSeconds(*GetHerbBySeed(state.seed));
-            double target = GetStage(state) == STAGE_SPROUT ? total * 0.5 : total;
-            state.waterUntil = now + uint32(std::ceil((target - state.progress) / _waterSpeed)) + 1;
+            state.waterUntil = now + uint32(std::ceil((NextStageAt(state) - state.progress) / _waterSpeed)) + 1;
             SavePlot(garden->guildId, plotId, state);
         }
 
@@ -1225,7 +1243,7 @@ namespace GuildGarden
 
             Advance(state, now);
             double total = GrowSeconds(*herb);
-            state.progress = full || GetStage(state) == STAGE_YOUNG ? total : std::max(state.progress, total * 0.5);
+            state.progress = full ? total : std::max(state.progress, NextStageAt(state));
             state.updatedAt = now;
             state.waterUntil = std::min(state.waterUntil, now); // water lasts until the next stage
             SavePlot(garden->guildId, plotId, state);

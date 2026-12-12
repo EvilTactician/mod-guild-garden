@@ -28,7 +28,7 @@ GuildGarden.GrowMinutes.Northrend = 1080
 #
 #    GuildGarden.WaterSpeed
 #        Description: How much faster watered crops grow. Watering lasts until the plant
-#                     reaches its next stage, so a crop needs at most two waterings.
+#                     reaches its next stage, so a crop needs at most three waterings.
 #        Default:     1.5
 #
 #    GuildGarden.WateringCanCharges
@@ -84,3 +84,12 @@ GuildGarden.Progression.WotLK = 13
 #
 
 GuildGarden.UpdateSeconds = 30
+
+#
+#    GuildGarden.SeedlingDelayMs
+#        Description: Milliseconds between planting (the mound's sprouting animation) and the
+#                     seedling appearing.
+#        Default:     3000
+#
+
+GuildGarden.SeedlingDelayMs = 3000

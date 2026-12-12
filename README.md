@@ -1,9 +1,9 @@
-# Guild Garden 0.1.5
+# Guild Garden 0.1.6
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.1.5-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.1.6-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -18,10 +18,10 @@ grown herbs, trading travel for time and tending without replacing open-world ga
 
 - **Beds and plots** at the guild house on GM Island: four beds of four plots, plus a pond bed and a
   shaded bed for later. The first bed comes with the house.
-- **Growth you can see**: a seedling, then a young plant, then a herb node you gather as usual, with
+- **Growth you can see**: a seedling, a young plant, a growing plant, then a herb node you gather as usual, with
   the herb's own Herbalism requirement and skill-ups. Crops keep growing while the server is off.
 - **Watering**: a short cast waters one bed or the whole garden until each plant reaches its next
-  stage, so a crop needs at most two waterings, and watered crops grow 1.5x as fast. Watering uses the Guild Watering Can's charges first, then Refreshing Spring Water.
+  stage, so a crop needs at most three waterings, and watered crops grow 1.5x as fast. Watering uses the Guild Watering Can's charges first, then Refreshing Spring Water.
   The can is refilled at the Rain Barrel beside the garden.
 - **The Guild Botanist** sells the Guild Watering Can and the starter seeds (Peacebloom, Silverleaf,
   Earthroot).

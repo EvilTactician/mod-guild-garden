@@ -37,7 +37,6 @@ namespace GuildGarden
     constexpr uint32 SPELL_WATER_GARDEN = 952003;
     constexpr uint32 SPELL_REFILL_CAN = 952004;
 
-    constexpr uint32 SPROUT_DELAY_MS = 2000; // the seedling appears as the mound's sprouting animation ends
     constexpr uint32 NPC_TEXT_PLOT = 952000;
     constexpr uint32 NPC_TEXT_BARREL = 952001;
 
@@ -55,8 +54,9 @@ namespace GuildGarden
     {
         STAGE_EMPTY  = 0,
         STAGE_SPROUT = 1,
-        STAGE_YOUNG  = 2,
-        STAGE_MATURE = 3
+        STAGE_YOUNG   = 2,
+        STAGE_GROWING = 3,
+        STAGE_MATURE  = 4
     };
 
     enum Action : uint32
@@ -82,6 +82,7 @@ namespace GuildGarden
         uint32 seed = 0;
         uint32 herb = 0;
         uint32 youngEntry = 0;
+        uint32 growingEntry = 0;
         uint32 matureEntry = 0;
         uint8 tier = 0;
         uint8 expansion = 0;
@@ -199,6 +200,7 @@ namespace GuildGarden
         double GrowSeconds(Herb const& herb) const;
         void Advance(PlotState& state, uint32 now) const;
         Stage GetStage(PlotState const& state) const;
+        double NextStageAt(PlotState const& state) const; // growth seconds at which the next stage starts
 
         static uint8 GetBedType(uint8 bed);
         bool HasPermission(Player* player, Permission permission) const;
@@ -248,6 +250,7 @@ namespace GuildGarden
         uint32 _stageTbc = 8;
         uint32 _stageWotlk = 13;
         uint32 _updateMs = 30000;
+        uint32 _sproutDelayMs = 3000;
     };
 }
 
