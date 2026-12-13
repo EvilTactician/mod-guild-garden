@@ -228,7 +228,7 @@ GuildGarden.PetOneIn = 3000
 #        Description: Sprinklers spray a softer mist (1) instead of the full one (0). Where each
 #                     part of a sprinkler sits is set in the world table guild_garden_sprinkler_part;
 #                     after changing it, .garden sprinkler reload.
-#        Default:     0
+#        Default:     1
 #
 
-GuildGarden.Sprinkler.SubtleMist = 0
+GuildGarden.Sprinkler.SubtleMist = 1

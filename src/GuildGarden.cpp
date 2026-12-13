@@ -157,7 +157,7 @@ namespace GuildGarden
         _fertiliseKit = sConfigMgr->GetOption<uint32>("GuildGarden.FertiliseKit", 53);
         _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 500);
         _ranks[PERM_EXPAND] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Expand", 0);
-        _subtleMist = sConfigMgr->GetOption<bool>("GuildGarden.Sprinkler.SubtleMist", false);
+        _subtleMist = sConfigMgr->GetOption<bool>("GuildGarden.Sprinkler.SubtleMist", true);
         uint32 const bedDefaults[BED_LAST + 1] = { 0, 50, 100, 250, 500, 1000, 100, 250 };
         for (uint8 bed = BED_FIRST; bed <= BED_LAST; ++bed)
             _bedCost[bed] = sConfigMgr->GetOption<uint32>(Acore::StringFormat("GuildGarden.BedCost.{}", bed), bedDefaults[bed]);

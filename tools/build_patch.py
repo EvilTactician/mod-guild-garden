@@ -181,9 +181,9 @@ SPRINKLER_OBJECTS = [
 ]
 # id, entry, back, side, up, yaw, pitch, roll (degrees), scale: starting values, tuned in-game
 SPRINKLER_PARTS = [
-    (1, GO_VALVE, 1.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4),
-    (2, GO_PIPE, 1.0, 0.0, 0.3, 0.0, 0.0, 0.0, 0.3),
-    (3, GO_MIST, 0.6, 0.0, 0.4, 0.0, 90.0, 0.0, 0.25),
+    (1, GO_VALVE, 2.04, 0.03, 0.33, 180.0, 0.0, 0.0, 0.5),
+    (2, GO_PIPE, 1.7, 0.0, 0.2, 180.0, 0.0, 0.0, 1.2),
+    (3, GO_MIST, 1.1, 0.0, 0.4, 0.0, 90.0, 0.0, 1.0),
 ]
 
 # Lotus mutations: object entry, name, display, lock, loot item
@@ -254,8 +254,9 @@ SPELLS = [
 
 # Plot layout on GM Island: five beds of four plots in the bed area, then the pond and shaded beds
 BED_AREA = ((16268.06, 16298.36, 14.99), (16285.24, 16317.02, 12.41))
-POND = (16195.87, 16220.31, -1.28, 2.531)
-SHADED = (16302.77, 16245.79, 24.86, 5.272)
+# Pond (bed 6) and shaded (bed 7) plots, placed in-game: id, x, y, z, o
+POND_PLOTS = [(17, 16198.1, 16220.9, -0.56, 4.005), (18, 16192.6, 16224.7, -1.06, 3.931)]
+SHADED_PLOTS = [(19, 16305.3, 16239.4, 25.46, 2.212), (20, 16302.1, 16243.5, 25.03, 2.279)]
 BOTANIST = (16272.45, 16327.31, 13.61, 5.025)
 PLOT_ORIENTATION = 6.217   # along the lodge wall: rows run this way, and every mound faces it
 DECOR = [
@@ -295,9 +296,10 @@ def plots():
         for plot in bed_plots(bed):
             out.append((pid,) + plot)
             pid += 1
-    for bed, (x, y, z, o) in ((6, POND), (7, SHADED)):
-        for p in range(2):
-            out.append((pid, bed, x + (p - 0.5) * PLOT_SPACING, y, z, o))
+    for bed, plots_ in ((6, POND_PLOTS), (7, SHADED_PLOTS)):
+        for plot_id, x, y, z, o in plots_:
+            assert plot_id == pid
+            out.append((pid, bed, x, y, z, o))
             pid += 1
     # Bed 5 came later: its plots carry on after bed 4 and keep ids after the pond and shaded beds'
     for plot in bed_plots(4):

@@ -390,7 +390,7 @@ namespace GuildGarden
         uint32 _fertiliseKit = 53;
         uint32 _petOneIn = 3000;
         uint32 _wetDelayMs = 500;
-        bool _subtleMist = false;
+        bool _subtleMist = true;
         uint32 _bedCost[BED_LAST + 1] = { 0, 50, 100, 250, 500, 1000, 100, 250 }; // gold
     };
 }
