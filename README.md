@@ -1,9 +1,9 @@
-# Guild Garden 0.4.6
+# Guild Garden 0.4.7
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.4.6-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.4.7-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -59,7 +59,8 @@ grown herbs, trading travel for time and tending without replacing open-world ga
 
 - **Sprinklers**: Engineers make Bronze, Thorium, Fel Iron and Cobalt Sprinklers, which keep one bed
   watered for 1, 3, 5 or 7 days. "Install a sprinkler" puts one at a bed (a new one replaces a
-  running one), and a valve with a misting pipe stands at the bed's first plot while it runs.
+  running one), and a valve with a misting pipe stands at the bed's first plot while it runs. The
+  pond bed needs no water: its plots are always wet.
 - **Pruning Shears**: Blacksmiths make Pruning Shears (+5% chance of a seed back), Fel Iron (+10%)
   and Saronite (+15%). Only the best pair in your bags counts.
 - **Progression**: with mod-individual-progression, the Botanist only sells Outland and Northrend

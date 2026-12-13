@@ -41,6 +41,8 @@ namespace GuildGarden
         constexpr uint32 PROGRESSION_QUEST_BASE = 66000;
         constexpr uint32 PROGRESSION_STAGE_LAST = 18;
 
+        constexpr uint32 ALWAYS_WET = 0xFFFFFFFF; // waterUntil of a pond plot: the pond waters it
+
         constexpr int32 PAGE_MAIN = -1;     // SendPlotMenu pages; 0-6 are seed tiers
         constexpr int32 PAGE_PLANT = 100;
         constexpr int32 PAGE_FERTILISE = 101;
@@ -736,13 +738,18 @@ namespace GuildGarden
 
             if (garden.beds.count(tmpl.bed))
             {
-                moundEntry = GO_MOUND_DRY;
+                // The pond keeps its plots wet, and a running sprinkler its whole bed, planted or not
+                bool pond = GetBedType(tmpl.bed) == BED_POND;
+                moundEntry = pond || GetSprinkler(garden, tmpl.bed, now) ? GO_MOUND_WET : GO_MOUND_DRY;
 
                 auto itr = garden.plots.find(plotId);
                 if (itr != garden.plots.end())
                 {
                     PlotState& state = itr->second;
                     Advance(state, now);
+
+                    if (pond)
+                        state.waterUntil = ALWAYS_WET;
 
                     // A running sprinkler keeps the whole bed watered
                     if (BedSprinkler const* sprinkler = GetSprinkler(garden, tmpl.bed, now))
@@ -959,9 +966,10 @@ namespace GuildGarden
             for (uint32 item : { ITEM_COMPOST, ITEM_MULCH_FIRST, ITEM_MULCH_FIRST + 1, ITEM_MULCH_FIRST + 2 })
                 if (CountOwned(player, item) && CountFertilisable(garden, bed, item, now))
                     fertilisers.push_back(item);
-            for (SprinklerInfo const& info : SPRINKLERS)
-                if (CountOwned(player, info.item))
-                    sprinklers.push_back(info.item);
+            if (bedType != BED_POND) // the pond waters itself
+                for (SprinklerInfo const& info : SPRINKLERS)
+                    if (CountOwned(player, info.item))
+                        sprinklers.push_back(info.item);
         }
 
         auto fertiliseLine = [&](uint32 item)
@@ -1248,7 +1256,9 @@ namespace GuildGarden
             PlotState state;
             state.seed = herb.seed;
             state.updatedAt = now;
-            if (BedSprinkler const* sprinkler = GetSprinkler(*garden, bed, now))
+            if (GetBedType(bed) == BED_POND)
+                state.waterUntil = ALWAYS_WET;
+            else if (BedSprinkler const* sprinkler = GetSprinkler(*garden, bed, now))
                 state.waterUntil = sprinkler->until;
             garden->plots[plotId] = state;
             SavePlot(garden->guildId, plotId, state);
@@ -1324,7 +1334,9 @@ namespace GuildGarden
             double seconds = left <= wetLeft * _waterSpeed ? left / _waterSpeed : wetLeft + (left - wetLeft * _waterSpeed);
             text += Acore::StringFormat(" {} in {}.", NEXT_STAGE_NAMES[stage], FormatTime(uint32(std::ceil(seconds))));
 
-            if (state.waterUntil > now)
+            if (state.waterUntil == ALWAYS_WET)
+                text += " The pond keeps it watered.";
+            else if (state.waterUntil > now)
                 text += Acore::StringFormat(" Watered for {}.", FormatTime(state.waterUntil - now));
             else
                 text += " Needs water.";
@@ -2230,7 +2242,7 @@ namespace GuildGarden
             return false;
         }
 
-        if (!garden->beds.count(uint8(pending->second.first)))
+        if (!garden->beds.count(uint8(pending->second.first)) || GetBedType(uint8(pending->second.first)) == BED_POND)
             return false;
 
         if (!CountOwned(player, pending->second.second))
