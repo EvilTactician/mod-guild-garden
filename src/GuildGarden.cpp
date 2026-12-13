@@ -6,6 +6,9 @@
 #if __has_include("ReagentBankApi.h")
 #include "ReagentBankApi.h"
 #endif
+#if __has_include("RetailProfessionsApi.h")
+#include "RetailProfessionsApi.h"
+#endif
 #include "Chat.h"
 #include "Common.h"
 #include "Config.h"
@@ -111,6 +114,38 @@ namespace GuildGarden
             count += ReagentBankApi::GetStoredAmount(player, item);
 #endif
             return count;
+        }
+
+        // A garden tool in the bags, or in the Gardening card of mod-retail-professions' profession
+        // equipment; slotted says which (a slotted one is saved through that module).
+        Item* FindTool(Player* player, uint32 entry, bool* slotted = nullptr)
+        {
+            if (slotted)
+                *slotted = false;
+            if (Item* item = player->GetItemByEntry(entry))
+                return item;
+#if __has_include("RetailProfessionsApi.h")
+            if (Item* item = RetailProfessionsApi::GardeningTool(player, entry))
+            {
+                if (slotted)
+                    *slotted = true;
+                return item;
+            }
+#endif
+            return nullptr;
+        }
+
+        // After changing a garden tool (the Watering Can's charges)
+        void SaveTool(Player* player, Item* item, [[maybe_unused]] bool slotted)
+        {
+#if __has_include("RetailProfessionsApi.h")
+            if (slotted)
+            {
+                RetailProfessionsApi::SaveGardeningTool(player, item);
+                return;
+            }
+#endif
+            item->SetState(ITEM_CHANGED, player);
         }
 
         // Uses up items: from the bags first, then the reagent bank. False if there weren't enough.
@@ -586,7 +621,7 @@ namespace GuildGarden
     uint32 Manager::WaterAvailable(Player* player, bool /*fromItem*/) const
     {
         uint32 water = player->GetItemCount(ITEM_SPRING_WATER);
-        if (Item* can = player->GetItemByEntry(ITEM_WATERING_CAN))
+        if (Item* can = FindTool(player, ITEM_WATERING_CAN))
             water += std::max<int32>(0, can->GetSpellCharges(0));
         return water;
     }
@@ -1348,7 +1383,7 @@ namespace GuildGarden
     bool Manager::BarrelGossipHello(Player* player, GameObject* go)
     {
         ClearGossipMenuFor(player);
-        if (Item* can = player->GetItemByEntry(ITEM_WATERING_CAN))
+        if (Item* can = FindTool(player, ITEM_WATERING_CAN))
         {
             if (uint32(std::max<int32>(0, can->GetSpellCharges(0))) < _canCharges)
                 AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Refill your Guild Watering Can", 0, ACTION_REFILL);
@@ -1469,7 +1504,7 @@ namespace GuildGarden
 
                 // The best Pruning Shears the harvester carries
                 for (ShearsInfo const& shears : SHEARS)
-                    if (player->HasItemCount(shears.item, 1))
+                    if (FindTool(player, shears.item))
                     {
                         seedChance += shears.bonus;
                         break;
@@ -1617,7 +1652,8 @@ namespace GuildGarden
 
         uint32 now = GameTime::GetGameTime().count();
 
-        Item* can = player->GetItemByEntry(ITEM_WATERING_CAN);
+        bool canSlotted = false;
+        Item* can = FindTool(player, ITEM_WATERING_CAN, &canSlotted);
         uint32 canWater = can ? uint32(std::max<int32>(0, can->GetSpellCharges(0))) : 0;
         uint32 springWater = player->GetItemCount(ITEM_SPRING_WATER);
 
@@ -1658,9 +1694,9 @@ namespace GuildGarden
         // A cast from the can itself also has the core take one charge afterwards
         if (can)
         {
-            int32 charges = int32(canWater - fromCan) + (fromItem ? 1 : 0);
+            int32 charges = int32(canWater - fromCan) + (fromItem && !canSlotted ? 1 : 0);
             can->SetSpellCharges(0, charges);
-            can->SetState(ITEM_CHANGED, player);
+            SaveTool(player, can, canSlotted);
         }
 
         if (fromSpring)
@@ -1678,7 +1714,7 @@ namespace GuildGarden
 
     bool Manager::CanRefill(Player* player)
     {
-        Item* can = player->GetItemByEntry(ITEM_WATERING_CAN);
+        Item* can = FindTool(player, ITEM_WATERING_CAN);
         if (!can)
         {
             Tell(player, "You need a Guild Watering Can. The Guild Botanist sells them.");
@@ -1696,10 +1732,11 @@ namespace GuildGarden
 
     void Manager::Refill(Player* player)
     {
-        if (Item* can = player->GetItemByEntry(ITEM_WATERING_CAN))
+        bool slotted = false;
+        if (Item* can = FindTool(player, ITEM_WATERING_CAN, &slotted))
         {
             can->SetSpellCharges(0, int32(_canCharges));
-            can->SetState(ITEM_CHANGED, player);
+            SaveTool(player, can, slotted);
             Tell(player, "You refill your Guild Watering Can.");
         }
     }
@@ -1976,9 +2013,16 @@ namespace GuildGarden
         if (itr == _spliceBySpell.end())
             return;
 
-        // The Grafting Knife may save the Garden Sap
-        if (player->HasItemCount(ITEM_GRAFTING_KNIFE, 1) && roll_chance_f(_knifeChance) && player->AddItem(ITEM_GARDEN_SAP, 1))
+        // The Grafting Knife may save the Garden Sap; mod-retail-professions reports it as it does
+        // Resourcefulness, in its window and proc log
+        if (FindTool(player, ITEM_GRAFTING_KNIFE) && roll_chance_f(_knifeChance) && player->AddItem(ITEM_GARDEN_SAP, 1))
+        {
+#if __has_include("RetailProfessionsApi.h")
+            RetailProfessionsApi::ReportRefund(player, spellId, ITEM_GARDEN_SAP, 1);
+#else
             Tell(player, "Your Grafting Knife saves the Garden Sap.");
+#endif
+        }
 
         // Discovery: the recipes one and two steps on, if the player doesn't know them and has
         // reached their expansion
