@@ -124,6 +124,7 @@ SPLICES = [
 ]
 SPLICE_FIRST = 952100          # spell id = SPLICE_FIRST + the result's herb index
 SPLICE_TEMPLATE = 2330         # Minor Healing Potion: a plain craft, no tools
+SPLICE_VISUAL = 3324           # Sharpen Blade: working a whetstone while casting
 SPELL_SEED_SPLICING = 952000   # opens the Seed Splicing window (copied from Smelting)
 SKILL_HERBALISM = 182
 
@@ -138,10 +139,14 @@ SKILL_BLACKSMITHING = 164
 # Recipe items the Botanist sells, at the end of his list: item, name, teaches, skill, rank, price,
 # spell needed first
 RECIPE_DISPLAY = 15274
+# spell needed first, and the item's text, which the tooltip shows after "Use:"
 RECIPES = [
-    (952050, "Botanist's Notes: Seed Splicing", SPELL_SEED_SPLICING, SKILL_HERBALISM, 1, 1000, 0),
-    (952051, "Botanist's Notes: Mageroyal", SPLICE_FIRST + 4, SKILL_HERBALISM, 50, 2500, SPELL_SEED_SPLICING),
-    (952052, 'Plans: Grafting Knife', SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 20000, 0),
+    (952050, "Botanist's Notes: Seed Splicing", SPELL_SEED_SPLICING, SKILL_HERBALISM, 1, 1000, 0,
+     'Teaches you Seed Splicing, which splices herb seeds into new kinds.'),
+    (952051, "Botanist's Notes: Mageroyal", SPLICE_FIRST + 4, SKILL_HERBALISM, 50, 2500, SPELL_SEED_SPLICING,
+     'Teaches you how to splice Mageroyal Seeds.'),
+    (952052, 'Plans: Grafting Knife', SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 20000, 0,
+     'Teaches you how to make a Grafting Knife.'),
 ]
 
 SEED_FIRST = 952100      # item entries
@@ -326,6 +331,7 @@ def spell_rows(spell):
             spell.set(r, 60 + i, count)
         spell.set(r, 107, SEED_FIRST + index[result])
         spell.set(r, 80, 1)             # makes 2 seeds (base points + 1 die side)
+        spell.set(r, 131, SPLICE_VISUAL)
         spell.set(r, 133, 39)
         spell.set(r, 136, spell.add_str('Splice: ' + result))
         rows.append(r)
@@ -529,8 +535,9 @@ def write_sql(spell, rows, path):
     items.append('(%d, 15, 4, %s, %d, 2, 1, 0, 500, 40, 0, 1, 0, 0, 0, 0, %s, 1)' % (ITEM_KNIFE, q('Grafting Knife'), KNIFE_DISPLAY,
                  q('Carried while splicing: a 15% chance to keep the Garden Sap.')))
     w(',\n'.join(items) + ';')
-    w('INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `Material`) VALUES')
-    w(',\n'.join('(%d, 9, 0, %s, %d, 2, 1, %d, %d, 10, 1, 0, %d, %d, %d, 483, 0, -1, %d, 6, -1, -1)' % (rec[0], q(rec[1]), RECIPE_DISPLAY, rec[5], rec[5] // 4, rec[3], rec[4], rec[6], rec[2])
+    # Recipes are used up once learned (charges -1), like the game's own
+    w('INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `description`, `Material`) VALUES')
+    w(',\n'.join('(%d, 9, 0, %s, %d, 2, 1, %d, %d, 10, 1, 0, %d, %d, %d, 483, 0, -1, -1, %d, 6, -1, %s, -1)' % (rec[0], q(rec[1]), RECIPE_DISPLAY, rec[5], rec[5] // 4, rec[3], rec[4], rec[6], rec[2], q(rec[7]))
                   for rec in RECIPES) + ';')
     w('DELETE FROM `item_dbc` WHERE `ID` BETWEEN 952000 AND 952199;')
     w('INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassid`, `Material`, `DisplayInfoID`, `InventoryType`, `SheatheType`) VALUES')
