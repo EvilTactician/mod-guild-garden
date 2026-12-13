@@ -2124,8 +2124,9 @@ namespace GuildGarden
 
     BedSprinkler const* Manager::GetSprinkler(Garden const& garden, uint8 bed, uint32 now) const
     {
+        // The pond waters itself; a sprinkler installed there before that rule is ignored
         auto itr = garden.sprinklers.find(bed);
-        if (itr == garden.sprinklers.end() || itr->second.until <= now || !garden.beds.count(bed))
+        if (itr == garden.sprinklers.end() || itr->second.until <= now || !garden.beds.count(bed) || GetBedType(bed) == BED_POND)
             return nullptr;
         return &itr->second;
     }
