@@ -363,18 +363,18 @@ INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, 
 (952143, 7, 11, 'Icethorn Seed', 7287, 6, 1, 0, 5, 5, 0, 20, 0, 0, 0, 0, 'Plant it in a guild garden plot.', 2),
 (952001, 7, 11, 'Garden Sap', 8283, 1, 1, 0, 10, 10, 0, 20, 0, 0, 0, 0, 'Drips from a freshly harvested garden crop. Used in splicing and fertiliser.', -1),
 (952002, 15, 4, 'Grafting Knife', 3550, 2, 1, 0, 500, 40, 0, 1, 0, 0, 0, 0, 'Carried while splicing: a 15% chance to keep the Garden Sap.', 1),
-(952003, 7, 11, 'Compost', 6371, 1, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises a young garden crop: half again the harvest, and a better chance of a seed back.', -1),
-(952004, 7, 11, 'Mulch', 6371, 1, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises a young classic garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.', -1),
-(952005, 7, 11, 'Outland Mulch', 6371, 1, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises a young classic or Outland garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.', -1),
-(952006, 7, 11, 'Northrend Mulch', 6371, 1, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises any young garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.', -1);
+(952003, 7, 11, 'Compost', 1297, 1, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises a young garden crop: half again the harvest, and a better chance of a seed back.', -1),
+(952004, 7, 11, 'Mulch', 1297, 3, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises a young classic garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.', -1),
+(952005, 7, 11, 'Outland Mulch', 1297, 5, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises a young classic or Outland garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.', -1),
+(952006, 7, 11, 'Northrend Mulch', 1297, 6, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, 'Fertilises any young garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.', -1);
 INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `description`, `Material`) VALUES
 (952050, 9, 0, 'Botanist''s Notes: Seed Splicing', 15274, 2, 1, 1000, 250, 10, 1, 0, 182, 1, 0, 483, 0, -1, -1, 952000, 6, -1, 'Teaches you Seed Splicing, which splices herb seeds into new kinds.', -1),
 (952051, 9, 0, 'Botanist''s Notes: Mageroyal', 15274, 2, 1, 2500, 625, 10, 1, 0, 182, 50, 952000, 483, 0, -1, -1, 952104, 6, -1, 'Teaches you how to splice Mageroyal Seeds.', -1),
 (952052, 9, 0, 'Plans: Grafting Knife', 15274, 2, 1, 20000, 5000, 10, 1, 0, 164, 200, 0, 483, 0, -1, -1, 952010, 6, -1, 'Teaches you how to make a Grafting Knife.', -1),
-(952053, 9, 0, 'Recipe: Compost', 15274, 2, 1, 2500, 625, 10, 1, 0, 171, 60, 0, 483, 0, -1, -1, 952011, 6, -1, 'Teaches you how to make Compost.', -1),
-(952054, 9, 0, 'Recipe: Mulch', 15274, 2, 1, 20000, 5000, 10, 1, 0, 171, 225, 0, 483, 0, -1, -1, 952012, 6, -1, 'Teaches you how to make Mulch.', -1),
-(952055, 9, 0, 'Recipe: Outland Mulch', 15274, 2, 1, 40000, 10000, 10, 1, 0, 171, 300, 0, 483, 0, -1, -1, 952013, 6, -1, 'Teaches you how to make Outland Mulch.', -1),
-(952056, 9, 0, 'Recipe: Northrend Mulch', 15274, 2, 1, 60000, 15000, 10, 1, 0, 171, 375, 0, 483, 0, -1, -1, 952014, 6, -1, 'Teaches you how to make Northrend Mulch.', -1);
+(952053, 9, 0, 'Recipe: Compost', 15274, 2, 1, 10000, 2500, 10, 1, 0, 171, 60, 0, 483, 0, -1, -1, 952011, 6, -1, 'Teaches you how to make Compost.', -1),
+(952054, 9, 0, 'Recipe: Mulch', 15274, 2, 1, 50000, 12500, 10, 1, 0, 171, 225, 0, 483, 0, -1, -1, 952012, 6, -1, 'Teaches you how to make Mulch.', -1),
+(952055, 9, 0, 'Recipe: Outland Mulch', 15274, 2, 1, 100000, 25000, 10, 1, 0, 171, 300, 0, 483, 0, -1, -1, 952013, 6, -1, 'Teaches you how to make Outland Mulch.', -1),
+(952056, 9, 0, 'Recipe: Northrend Mulch', 15274, 2, 1, 250000, 62500, 10, 1, 0, 171, 375, 0, 483, 0, -1, -1, 952014, 6, -1, 'Teaches you how to make Northrend Mulch.', -1);
 DELETE FROM `item_dbc` WHERE `ID` BETWEEN 952000 AND 952199;
 INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassid`, `Material`, `DisplayInfoID`, `InventoryType`, `SheatheType`) VALUES
 (952000, 0, 8, -1, 1, 22198, 0, 0),
@@ -424,10 +424,10 @@ INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassi
 (952143, 7, 11, -1, 2, 7287, 0, 0),
 (952001, 7, 11, -1, -1, 8283, 0, 0),
 (952002, 15, 4, -1, 1, 3550, 0, 0),
-(952003, 7, 11, -1, -1, 6371, 0, 0),
-(952004, 7, 11, -1, -1, 6371, 0, 0),
-(952005, 7, 11, -1, -1, 6371, 0, 0),
-(952006, 7, 11, -1, -1, 6371, 0, 0),
+(952003, 7, 11, -1, -1, 1297, 0, 0),
+(952004, 7, 11, -1, -1, 1297, 0, 0),
+(952005, 7, 11, -1, -1, 1297, 0, 0),
+(952006, 7, 11, -1, -1, 1297, 0, 0),
 (952050, 9, 0, -1, -1, 15274, 0, 0),
 (952051, 9, 0, -1, -1, 15274, 0, 0),
 (952052, 9, 0, -1, -1, 15274, 0, 0),

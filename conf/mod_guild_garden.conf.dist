@@ -130,6 +130,14 @@ GuildGarden.WaterSplashKit = 136
 GuildGarden.WetMoundDelayMs = 500
 
 #
+#    GuildGarden.FertiliseKit
+#        Description: Visual kit played at each mound as it is fertilised (0 for none).
+#        Default:     53
+#
+
+GuildGarden.FertiliseKit = 53
+
+#
 #    GuildGarden.SapChance
 #        Description: Percent chance that harvesting a garden crop also gives a Garden Sap.
 #        Default:     25
@@ -174,16 +182,16 @@ GuildGarden.GraftingKnifeChance = 15
 #                     waterings). The guild is told when one blooms.
 #        Default:     1.5, 3, 0.5 (1.5% to 6%)
 #
-#    GuildGarden.Lotus.SparkleKit
+#    GuildGarden.Lotus.Kit
 #        Description: Visual kit played at a plot when a Lotus blooms there (0 for none). Try
 #                     others at the nearest plot with .garden visual <kit>.
-#        Default:     70 (a golden blessing)
+#        Default:     267
 #
 
 GuildGarden.Lotus.Chance = 1.5
 GuildGarden.Lotus.MulchBonus = 3
 GuildGarden.Lotus.WateringBonus = 0.5
-GuildGarden.Lotus.SparkleKit = 70
+GuildGarden.Lotus.Kit = 267
 
 #
 #    GuildGarden.PetOneIn

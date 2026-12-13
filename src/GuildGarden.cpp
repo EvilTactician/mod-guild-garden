@@ -130,8 +130,9 @@ namespace GuildGarden
         _lotusBase = sConfigMgr->GetOption<float>("GuildGarden.Lotus.Chance", 1.5f);
         _lotusMulch = sConfigMgr->GetOption<float>("GuildGarden.Lotus.MulchBonus", 3.0f);
         _lotusPerWatering = sConfigMgr->GetOption<float>("GuildGarden.Lotus.WateringBonus", 0.5f);
-        _lotusKit = sConfigMgr->GetOption<uint32>("GuildGarden.Lotus.SparkleKit", 70);
+        _lotusKit = sConfigMgr->GetOption<uint32>("GuildGarden.Lotus.Kit", 267);
         _petOneIn = sConfigMgr->GetOption<uint32>("GuildGarden.PetOneIn", 3000);
+        _fertiliseKit = sConfigMgr->GetOption<uint32>("GuildGarden.FertiliseKit", 53);
         _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 500);
     }
 
@@ -1656,6 +1657,11 @@ namespace GuildGarden
             state.fertiliser = uint8(type);
             SavePlot(garden->guildId, plotId, state);
             ++done;
+
+            auto spawn = garden->spawns.find(plotId);
+            if (_fertiliseKit && spawn != garden->spawns.end())
+                if (GameObject* mound = player->GetMap()->GetGameObject(spawn->second.mound))
+                    PlayKit(mound, _fertiliseKit);
         }
 
         if (done)

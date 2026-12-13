@@ -148,7 +148,8 @@ FERTILISERS = [
     (952006, 'Northrend Mulch', 952014, 375, [(22790, 2), (ITEM_SAP, 1), (34054, 1), (CRYSTALLIZED_LIFE, 1), (18256, 1)],
      'Fertilises any young garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.'),
 ]
-FERTILISER_DISPLAY = 6371      # Dried Seeds: a pouch of dried matter
+FERTILISER_DISPLAY = 1297      # a wheat sack (INV_Misc_Food_Wheat_01)
+FERTILISER_QUALITY = [1, 3, 5, 6]   # Compost white; Mulches blue, then the Outland and Northrend seeds' colours
 FERTILISER_TEMPLATE = 2330
 
 # Lotus mutations: object entry, name, display, lock, loot item
@@ -170,10 +171,10 @@ RECIPES = [
      'Teaches you how to splice Mageroyal Seeds.'),
     (952052, 'Plans: Grafting Knife', SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 20000, 0,
      'Teaches you how to make a Grafting Knife.'),
-    (952053, 'Recipe: Compost', 952011, SKILL_ALCHEMY, 60, 2500, 0, 'Teaches you how to make Compost.'),
-    (952054, 'Recipe: Mulch', 952012, SKILL_ALCHEMY, 225, 20000, 0, 'Teaches you how to make Mulch.'),
-    (952055, 'Recipe: Outland Mulch', 952013, SKILL_ALCHEMY, 300, 40000, 0, 'Teaches you how to make Outland Mulch.'),
-    (952056, 'Recipe: Northrend Mulch', 952014, SKILL_ALCHEMY, 375, 60000, 0, 'Teaches you how to make Northrend Mulch.'),
+    (952053, 'Recipe: Compost', 952011, SKILL_ALCHEMY, 60, 10000, 0, 'Teaches you how to make Compost.'),
+    (952054, 'Recipe: Mulch', 952012, SKILL_ALCHEMY, 225, 50000, 0, 'Teaches you how to make Mulch.'),
+    (952055, 'Recipe: Outland Mulch', 952013, SKILL_ALCHEMY, 300, 100000, 0, 'Teaches you how to make Outland Mulch.'),
+    (952056, 'Recipe: Northrend Mulch', 952014, SKILL_ALCHEMY, 375, 250000, 0, 'Teaches you how to make Northrend Mulch.'),
 ]
 
 SEED_FIRST = 952100      # item entries
@@ -586,8 +587,8 @@ def write_sql(spell, rows, path):
                  q('Drips from a freshly harvested garden crop. Used in splicing and fertiliser.')))
     items.append('(%d, 15, 4, %s, %d, 2, 1, 0, 500, 40, 0, 1, 0, 0, 0, 0, %s, 1)' % (ITEM_KNIFE, q('Grafting Knife'), KNIFE_DISPLAY,
                  q('Carried while splicing: a 15% chance to keep the Garden Sap.')))
-    for item_id, name, _sid, _rank, _reagents, desc in FERTILISERS:
-        items.append('(%d, 7, 11, %s, %d, 1, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, %s, -1)' % (item_id, q(name), FERTILISER_DISPLAY, q(desc)))
+    for n, (item_id, name, _sid, _rank, _reagents, desc) in enumerate(FERTILISERS):
+        items.append('(%d, 7, 11, %s, %d, %d, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, %s, -1)' % (item_id, q(name), FERTILISER_DISPLAY, FERTILISER_QUALITY[n], q(desc)))
     w(',\n'.join(items) + ';')
     # Recipes are used up once learned (charges -1), like the game's own
     w('INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `description`, `Material`) VALUES')

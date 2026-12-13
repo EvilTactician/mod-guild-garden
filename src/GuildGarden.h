@@ -324,7 +324,8 @@ namespace GuildGarden
         float _lotusBase = 1.5f;
         float _lotusMulch = 3.0f;
         float _lotusPerWatering = 0.5f;
-        uint32 _lotusKit = 70;
+        uint32 _lotusKit = 267;
+        uint32 _fertiliseKit = 53;
         uint32 _petOneIn = 3000;
         uint32 _wetDelayMs = 500;
     };

@@ -1,9 +1,9 @@
-# Guild Garden 0.3.0
+# Guild Garden 0.3.1
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.3.0-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.3.1-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -47,8 +47,9 @@ grown herbs, trading travel for time and tending without replacing open-world ga
 
 - **Fertiliser**: Alchemists make Compost and three Mulches (recipes from the Botanist), four at a
   time. "Fertilise this bed" feeds each seedling or young plant in the bed once. Compost gives half
-  again the harvest and a 55% chance of a seed back; Mulch twice the harvest and 75%. A Mulch must
-  match the crop's expansion or a later one. Fertilised crops grow bigger.
+  again the harvest and a 55% chance of a seed back; Mulch twice the harvest and 75%. Each Mulch also
+  covers earlier expansions: classic Mulch feeds classic crops only, Outland Mulch classic and
+  Outland, Northrend Mulch everything. Fertilised crops grow bigger.
 - **Lotus mutations**: a top classic crop can mature as a Black Lotus, an Outland crop as a Fel Lotus
   and a Northrend crop as a Frost Lotus: 1.5%, plus 3% with Mulch and 0.5% per watering. The guild is
   told when one blooms, and it gives the Lotus as well as the crop's herbs.
