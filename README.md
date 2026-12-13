@@ -1,9 +1,9 @@
-# Guild Garden 0.4.4
+# Guild Garden 0.4.5
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.4.4-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.4.5-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -66,6 +66,10 @@ grown herbs, trading travel for time and tending without replacing open-world ga
   recipes once you have reached them, and they can't be learned before then.
 - **The plot menu** keeps to one line per action: an action with several choices (seeds,
   fertilisers, sprinklers) opens its own page.
+- **Reagent bank**: with [mod-reagent-bank-account](https://github.com/EvilTactician/mod-reagent-bank-account)
+  installed, planting, fertilising and installing sprinklers also use what you keep in the bank
+  (your bags first). Its Gardening category holds the garden's seeds and goods, and its addon
+  pauses auto-deposit at the guild house.
 
 ## Requirements
 

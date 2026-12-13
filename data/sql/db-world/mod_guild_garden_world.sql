@@ -336,6 +336,11 @@ INSERT INTO `gameobject_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, 
 (952241, 36903, 0, 100, 0, 1, 0, 2, 4, 'Guild garden: Adder''s Tongue'),
 (952242, 36905, 0, 100, 0, 1, 0, 2, 4, 'Guild garden: Lichbloom'),
 (952243, 36906, 0, 100, 0, 1, 0, 2, 4, 'Guild garden: Icethorn'),
+(952290, 952290, 952290, 100, 0, 1, 0, 1, 1, 'Guild garden: Black Lotus'),
+(952291, 952291, 952291, 100, 0, 1, 0, 1, 1, 'Guild garden: Fel Lotus'),
+(952292, 952292, 952292, 100, 0, 1, 0, 1, 1, 'Guild garden: Frost Lotus');
+DELETE FROM `reference_loot_template` WHERE `Entry` BETWEEN 952290 AND 952299;
+INSERT INTO `reference_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES
 (952290, 13468, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Black Lotus'),
 (952291, 22794, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Fel Lotus'),
 (952292, 36908, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Frost Lotus');

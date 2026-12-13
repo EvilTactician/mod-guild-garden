@@ -675,8 +675,13 @@ def write_sql(spell, rows, path):
     w('')
     w('DELETE FROM `gameobject_loot_template` WHERE `Entry` BETWEEN 952200 AND 952299;')
     w('INSERT INTO `gameobject_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES')
+    # A Lotus comes through a reference, so gathering companions (mod-companion-auras) don't see it as
+    # the node's main item and give a second one; the crop's herbs are added by the module
     w(',\n'.join(['(%d, %d, 0, 100, 0, 1, 0, 2, 4, %s)' % (MATURE_FIRST + n, h[1], q('Guild garden: ' + h[0])) for n, h in enumerate(HERBS)]
-                  + ['(%d, %d, 0, 100, 0, 1, 0, 1, 1, %s)' % (entry, item, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES]) + ';')
+                  + ['(%d, %d, %d, 100, 0, 1, 0, 1, 1, %s)' % (entry, entry, entry, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES]) + ';')
+    w('DELETE FROM `reference_loot_template` WHERE `Entry` BETWEEN 952290 AND 952299;')
+    w('INSERT INTO `reference_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES')
+    w(',\n'.join('(%d, %d, 0, 100, 0, 1, 0, 1, 1, %s)' % (entry, item, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES) + ';')
     w('')
 
     # Items

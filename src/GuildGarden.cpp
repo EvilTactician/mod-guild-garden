@@ -3,6 +3,9 @@
  */
 
 #include "GuildGarden.h"
+#if __has_include("ReagentBankApi.h")
+#include "ReagentBankApi.h"
+#endif
 #include "Chat.h"
 #include "Common.h"
 #include "Config.h"
@@ -96,6 +99,31 @@ namespace GuildGarden
                     return lock->Skill[i];
 
             return 0;
+        }
+
+        // What a player has of an item: bags, plus the reagent bank (mod-reagent-bank-account) when it is installed
+        uint32 CountOwned(Player* player, uint32 item)
+        {
+            uint32 count = player->GetItemCount(item);
+#if __has_include("ReagentBankApi.h")
+            count += ReagentBankApi::GetStoredAmount(player, item);
+#endif
+            return count;
+        }
+
+        // Uses up items: from the bags first, then the reagent bank. False if there weren't enough.
+        bool TakeOwned(Player* player, uint32 item, uint32 count)
+        {
+            uint32 fromBags = std::min(count, player->GetItemCount(item));
+            if (fromBags)
+                player->DestroyItemCount(item, fromBags, true);
+
+            uint32 left = count - fromBags;
+#if __has_include("ReagentBankApi.h")
+            if (left)
+                left -= ReagentBankApi::TakeStored(player, item, left);
+#endif
+            return !left;
         }
 
         bool IsHerbNode(GameObject const* go)
@@ -913,7 +941,7 @@ namespace GuildGarden
         auto seedLine = [&](Herb const& herb, char const* prefix)
         {
             AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
-                Acore::StringFormat("{}: {} Seed ({} in your bags)", prefix, herb.name, player->GetItemCount(herb.seed)),
+                Acore::StringFormat("{}: {} Seeds (You have {})", prefix, herb.name, CountOwned(player, herb.seed)),
                 plotId, ACTION_PLANT_BASE + herb.index);
         };
 
@@ -921,7 +949,7 @@ namespace GuildGarden
         std::vector<Herb const*> seeds;
         if (HasPermission(player, PERM_PLANT) && CountEmpty(garden, bed))
             for (Herb const& herb : _herbs)
-                if (herb.bedType == bedType && player->GetItemCount(herb.seed))
+                if (herb.bedType == bedType && CountOwned(player, herb.seed))
                     seeds.push_back(&herb);
 
         std::vector<uint32> fertilisers;
@@ -929,10 +957,10 @@ namespace GuildGarden
         if (HasPermission(player, PERM_TEND))
         {
             for (uint32 item : { ITEM_COMPOST, ITEM_MULCH_FIRST, ITEM_MULCH_FIRST + 1, ITEM_MULCH_FIRST + 2 })
-                if (player->GetItemCount(item) && CountFertilisable(garden, bed, item, now))
+                if (CountOwned(player, item) && CountFertilisable(garden, bed, item, now))
                     fertilisers.push_back(item);
             for (SprinklerInfo const& info : SPRINKLERS)
-                if (player->GetItemCount(info.item))
+                if (CountOwned(player, info.item))
                     sprinklers.push_back(info.item);
         }
 
@@ -940,7 +968,7 @@ namespace GuildGarden
         {
             if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item))
                 AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
-                    Acore::StringFormat("Fertilise this bed: {} ({} in your bags)", proto->Name1, player->GetItemCount(item)),
+                    Acore::StringFormat("Fertilise this bed: {} (You have {})", proto->Name1, CountOwned(player, item)),
                     plotId, ACTION_FERTILISE_BASE + (item - ITEM_COMPOST));
         };
 
@@ -952,7 +980,7 @@ namespace GuildGarden
                     days = info.days;
             if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item))
                 AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
-                    Acore::StringFormat("Install a sprinkler: {} ({} day{})", proto->Name1, days, days == 1 ? "" : "s"),
+                    Acore::StringFormat("Install a sprinkler: {} for {} day{} (You have {})", proto->Name1, days, days == 1 ? "" : "s", CountOwned(player, item)),
                     plotId, ACTION_SPRINKLER_BASE + (item - SPRINKLERS[0].item));
         };
 
@@ -1177,7 +1205,7 @@ namespace GuildGarden
             return false;
         }
 
-        if (!player->HasItemCount(herb.seed, 1))
+        if (!CountOwned(player, herb.seed))
         {
             Tell(player, Acore::StringFormat("You have no {} Seeds.", herb.name));
             return false;
@@ -1214,10 +1242,8 @@ namespace GuildGarden
         {
             if (plot.bed != bed || garden->plots.count(plotId))
                 continue;
-            if (!player->HasItemCount(herb.seed, 1))
+            if (!TakeOwned(player, herb.seed, 1))
                 break;
-
-            player->DestroyItemCount(herb.seed, 1, true);
 
             PlotState state;
             state.seed = herb.seed;
@@ -1410,11 +1436,22 @@ namespace GuildGarden
                 if (ps.mutation == MUTATION_LOTUS)
                     add(herb->herb, 2, 4);
 
-                // Fertiliser: Compost +50% yield, Mulch +100%
-                if (ps.fertiliser == FERTILISER_COMPOST)
-                    add(herb->herb, 1, 2);
-                else if (ps.fertiliser == FERTILISER_MULCH)
-                    add(herb->herb, 2, 4);
+                // Fertiliser: Compost +50% yield, Mulch +100%. Added to the crop's own stack, so a
+                // gathering companion (mod-companion-auras) gives its bonus once per harvest.
+                if (ps.fertiliser)
+                {
+                    uint32 extra = ps.fertiliser == FERTILISER_MULCH ? urand(2, 4) : urand(1, 2);
+                    bool stacked = false;
+                    for (LootItem& item : go->loot.items)
+                        if (item.itemid == herb->herb)
+                        {
+                            item.count += extra;
+                            stacked = true;
+                            break;
+                        }
+                    if (!stacked)
+                        add(herb->herb, uint8(extra), uint8(extra));
+                }
 
                 float seedChance = ps.fertiliser == FERTILISER_MULCH ? _seedChanceMulch : ps.fertiliser == FERTILISER_COMPOST ? _seedChanceCompost : _seedChanceHarvest;
 
@@ -1802,7 +1839,7 @@ namespace GuildGarden
             return false;
         }
 
-        if (!player->HasItemCount(pending->second.second, 1))
+        if (!CountOwned(player, pending->second.second))
         {
             Tell(player, "You have none of that fertiliser left.");
             return false;
@@ -1844,10 +1881,9 @@ namespace GuildGarden
             Advance(state, now);
             Stage stage = GetStage(state);
             uint32 type = herb && (stage == STAGE_SPROUT || stage == STAGE_YOUNG) ? FertiliserFits(item, *herb) : 0;
-            if (!type || !player->HasItemCount(item, 1))
+            if (!type || !TakeOwned(player, item, 1))
                 continue;
 
-            player->DestroyItemCount(item, 1, true);
             state.fertiliser = uint8(type);
             SavePlot(garden->guildId, plotId, state);
             ++done;
@@ -2197,7 +2233,7 @@ namespace GuildGarden
         if (!garden->beds.count(uint8(pending->second.first)))
             return false;
 
-        if (!player->HasItemCount(pending->second.second, 1))
+        if (!CountOwned(player, pending->second.second))
         {
             Tell(player, "You have no sprinkler of that kind left.");
             return false;
@@ -2218,7 +2254,7 @@ namespace GuildGarden
         _pendingSprinkler.erase(pending);
 
         Garden* garden = nullptr;
-        if (!IsInGarden(player, garden) || !garden->beds.count(bed) || !player->HasItemCount(item, 1))
+        if (!IsInGarden(player, garden) || !garden->beds.count(bed) || !CountOwned(player, item))
             return;
 
         uint32 days = 0;
@@ -2228,7 +2264,8 @@ namespace GuildGarden
         if (!days)
             return;
 
-        player->DestroyItemCount(item, 1, true);
+        if (!TakeOwned(player, item, 1))
+            return;
 
         // A new sprinkler replaces a running one, with its full time
         uint32 now = GameTime::GetGameTime().count();
