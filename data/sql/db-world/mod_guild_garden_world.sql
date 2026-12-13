@@ -17,7 +17,7 @@ CREATE TABLE `guild_garden_herb` (
 
 CREATE TABLE IF NOT EXISTS `guild_garden_plot_position` (
   `id` int unsigned NOT NULL,
-  `bed` tinyint unsigned NOT NULL COMMENT '1-4 normal, 5 pond, 6 shaded',
+  `bed` tinyint unsigned NOT NULL COMMENT '1-5 normal, 6 pond, 7 shaded',
   `x` float NOT NULL,
   `y` float NOT NULL,
   `z` float NOT NULL COMMENT 'height hint; plots sit on the ground below it',
@@ -108,10 +108,14 @@ INSERT IGNORE INTO `guild_garden_plot_position` (`id`, `bed`, `x`, `y`, `z`, `o`
 (14, 4, 16275.60, 16314.52, 12.76, 6.217),
 (15, 4, 16278.59, 16314.33, 12.78, 6.217),
 (16, 4, 16281.59, 16314.13, 12.81, 6.217),
-(17, 5, 16194.37, 16220.31, -1.28, 2.531),
-(18, 5, 16197.37, 16220.31, -1.28, 2.531),
-(19, 6, 16301.27, 16245.79, 24.86, 5.272),
-(20, 6, 16304.27, 16245.79, 24.86, 5.272);
+(17, 6, 16194.37, 16220.31, -1.28, 2.531),
+(18, 6, 16197.37, 16220.31, -1.28, 2.531),
+(19, 7, 16301.27, 16245.79, 24.86, 5.272),
+(20, 7, 16304.27, 16245.79, 24.86, 5.272),
+(21, 5, 16272.90, 16319.21, 12.11, 6.217),
+(22, 5, 16275.90, 16319.01, 12.13, 6.217),
+(23, 5, 16278.89, 16318.82, 12.16, 6.217),
+(24, 5, 16281.88, 16318.62, 12.19, 6.217);
 INSERT IGNORE INTO `guild_garden_spawn` (`entry`, `x`, `y`, `z`, `o`) VALUES
 (952000, 16272.45, 16327.31, 13.61, 5.025),
 (952003, 16269.55, 16324.90, 13.81, 4.943);

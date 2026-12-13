@@ -65,7 +65,7 @@ namespace GuildGarden
 
     constexpr uint32 MAX_SEEDS_LISTED = 8; // more kinds of seed than this are grouped by tier
     constexpr uint8 BED_FIRST = 1;
-    constexpr uint8 BED_LAST = 6;
+    constexpr uint8 BED_LAST = 7;
 
     enum BedType : uint8
     {

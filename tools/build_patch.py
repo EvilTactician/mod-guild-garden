@@ -206,7 +206,7 @@ SPELLS = [
 ]
 
 
-# Plot layout on GM Island: four beds of four plots in the bed area, then the pond and shaded beds
+# Plot layout on GM Island: five beds of four plots in the bed area, then the pond and shaded beds
 BED_AREA = ((16268.06, 16298.36, 14.99), (16285.24, 16317.02, 12.41))
 POND = (16195.87, 16220.31, -1.28, 2.531)
 SHADED = (16302.77, 16245.79, 24.86, 5.272)
@@ -236,19 +236,27 @@ def plots():
     ca, sa = math.cos(PLOT_ORIENTATION), math.sin(PLOT_ORIENTATION)
     out = []
     pid = 1
-    for bed in range(4):
+    def bed_plots(bed):
         across = (bed - 1.5) * BED_SPACING           # away from the wall
         for p in range(4):
             along = (p - 1.5) * PLOT_SPACING         # along the wall
             x = cx + along * ca - across * sa
             y = cy + along * sa + across * ca
             t = (y - y1) / (y2 - y1)
-            out.append((pid, bed + 1, x, y, z1 + (z2 - z1) * t, PLOT_ORIENTATION))
+            yield (bed + 1, x, y, z1 + (z2 - z1) * t, PLOT_ORIENTATION)
+
+    for bed in range(4):
+        for plot in bed_plots(bed):
+            out.append((pid,) + plot)
             pid += 1
-    for bed, (x, y, z, o) in ((5, POND), (6, SHADED)):
+    for bed, (x, y, z, o) in ((6, POND), (7, SHADED)):
         for p in range(2):
             out.append((pid, bed, x + (p - 0.5) * PLOT_SPACING, y, z, o))
             pid += 1
+    # Bed 5 came later: its plots carry on after bed 4 and keep ids after the pond and shaded beds'
+    for plot in bed_plots(4):
+        out.append((pid,) + plot)
+        pid += 1
     return out
 
 
@@ -507,7 +515,7 @@ def write_sql(spell, rows, path):
     w('')
     w('CREATE TABLE IF NOT EXISTS `guild_garden_plot_position` (')
     w('  `id` int unsigned NOT NULL,')
-    w("  `bed` tinyint unsigned NOT NULL COMMENT '1-4 normal, 5 pond, 6 shaded',")
+    w("  `bed` tinyint unsigned NOT NULL COMMENT '1-5 normal, 6 pond, 7 shaded',")
     w('  `x` float NOT NULL,')
     w('  `y` float NOT NULL,')
     w("  `z` float NOT NULL COMMENT 'height hint; plots sit on the ground below it',")

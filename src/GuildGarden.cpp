@@ -424,8 +424,8 @@ namespace GuildGarden
     {
         switch (bed)
         {
-            case 5:  return BED_POND;
-            case 6:  return BED_SHADED;
+            case 6:  return BED_POND;
+            case 7:  return BED_SHADED;
             default: return BED_NORMAL;
         }
     }
@@ -886,7 +886,18 @@ namespace GuildGarden
                 for (Herb const* herb : seeds)
                     tiers.insert(herb->tier);
                 for (uint8 t : tiers)
-                    AddGossipItemFor(player, GOSSIP_ICON_TALK, Acore::StringFormat("Plant this bed: {} seeds...", tierNames[t]), plotId, ACTION_TIER_BASE + t);
+                {
+                    // The Herbalism range of the tier's herbs, as a clue to which seeds it holds
+                    uint32 low = 0, high = 0;
+                    for (Herb const& herb : _herbs)
+                        if (herb.tier == t)
+                        {
+                            uint32 skill = std::max<uint32>(herb.reqSkill, 1);
+                            low = low ? std::min(low, skill) : skill;
+                            high = std::max(high, skill);
+                        }
+                    AddGossipItemFor(player, GOSSIP_ICON_TALK, Acore::StringFormat("Plant this bed: {} seeds ({}-{} Herbalism)", tierNames[t], low, high), plotId, ACTION_TIER_BASE + t);
+                }
             }
         }
 
@@ -1081,8 +1092,10 @@ namespace GuildGarden
 
     void Manager::SendInspect(Player* player, Garden& garden, uint32 plotId)
     {
-        // GMs see the plot number, for .garden plot
-        std::string prefix = player->GetSession()->GetSecurity() >= SEC_GAMEMASTER ? Acore::StringFormat("Plot {}: ", plotId) : "";
+        // GMs see the bed and plot number, for .garden plot
+        auto tmpl = _plotTemplates.find(plotId);
+        std::string prefix = player->GetSession()->GetSecurity() >= SEC_GAMEMASTER && tmpl != _plotTemplates.end()
+            ? Acore::StringFormat("Bed {}, plot {}: ", tmpl->second.bed, plotId) : "";
 
         auto itr = garden.plots.find(plotId);
         if (itr == garden.plots.end())
@@ -1684,7 +1697,7 @@ namespace GuildGarden
             return;
 
         static char const* const lotusNames[3] = { "Black Lotus", "Fel Lotus", "Frost Lotus" };
-        std::string text = Acore::StringFormat("A {} has bloomed in the guild garden!", lotusNames[herb->tier - 4]);
+        std::string text = Acore::StringFormat("|cff40ff40[Guild]|r A {} has bloomed in the guild garden!", lotusNames[herb->tier - 4]);
         if (Guild* guild = sGuildMgr->GetGuildById(garden.guildId))
         {
             WorldPacket data;
