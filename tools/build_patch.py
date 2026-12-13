@@ -152,6 +152,40 @@ FERTILISER_DISPLAY = 1297      # a wheat sack (INV_Misc_Food_Wheat_01)
 FERTILISER_QUALITY = [1, 3, 5, 6]   # Compost white; Mulches blue, then the Outland and Northrend seeds' colours
 FERTILISER_TEMPLATE = 2330
 
+# Sprinklers (Engineering): item, name, craft spell, rank, reagents, days, item display, quality
+SKILL_ENGINEERING = 202
+ENGINEERING_TEMPLATE = 3918    # Rough Blasting Powder: a plain Engineering craft, no anvil
+SPRINKLERS = [
+    (952007, 'Bronze Sprinkler', 952015, 150, [(4371, 1), (4359, 2)], 1, 19482, 1),
+    (952008, 'Thorium Sprinkler', 952016, 260, [(16000, 1), (15994, 1), (7070, 1)], 3, 19481, 2),
+    (952009, 'Fel Iron Sprinkler', 952017, 330, [(23782, 1), (23783, 2), (22578, 1)], 5, 40544, 3),
+    (952010, 'Cobalt Sprinkler', 952018, 400, [(39681, 2), (37705, 1)], 7, 52198, 3),
+]
+SPELL_SPRINKLER = 952007       # the kneeling cast that installs one
+
+# Pruning Shears (Blacksmithing): item, name, craft spell, rank, reagents, seed chance bonus, quality
+SHEARS = [
+    (952011, 'Pruning Shears', 952019, 150, [(3575, 4), (4234, 2), (3466, 1)], 5, 2),
+    (952012, 'Fel Iron Pruning Shears', 952020, 325, [(23445, 4), (21887, 2)], 10, 3),
+    (952013, 'Saronite Pruning Shears', 952021, 400, [(36913, 4), (33568, 2)], 15, 3),
+]
+SHEARS_DISPLAY = 6440          # Skinning Knife: there is no shears icon in the game
+
+# Sprinkler parts: object entry, name, display; where each sits is in guild_garden_sprinkler_part
+GO_VALVE, GO_PIPE, GO_MIST, GO_MIST_SUBTLE = 952280, 952281, 952282, 952283
+SPRINKLER_OBJECTS = [
+    (GO_VALVE, 'Garden Sprinkler', 353),         # Main Control Valve: a valve that blows steam
+    (GO_PIPE, 'Garden Sprinkler', 6866),         # Steam Pump Part
+    (GO_MIST, 'Garden Sprinkler', 7907),         # Steam Main: a spray of mist
+    (GO_MIST_SUBTLE, 'Garden Sprinkler', 7191),  # Coilfang steam: a softer mist
+]
+# id, entry, back, side, up, yaw, pitch, roll (degrees), scale: starting values, tuned in-game
+SPRINKLER_PARTS = [
+    (1, GO_VALVE, 1.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4),
+    (2, GO_PIPE, 1.0, 0.0, 0.3, 0.0, 0.0, 0.0, 0.3),
+    (3, GO_MIST, 0.6, 0.0, 0.4, 0.0, 90.0, 0.0, 0.25),
+]
+
 # Lotus mutations: object entry, name, display, lock, loot item
 GO_LOTUS_FIRST = 952290
 LOTUSES = [
@@ -175,7 +209,17 @@ RECIPES = [
     (952054, 'Recipe: Mulch', 952012, SKILL_ALCHEMY, 225, 50000, 0, 'Teaches you how to make Mulch.'),
     (952055, 'Recipe: Outland Mulch', 952013, SKILL_ALCHEMY, 300, 100000, 0, 'Teaches you how to make Outland Mulch.'),
     (952056, 'Recipe: Northrend Mulch', 952014, SKILL_ALCHEMY, 375, 250000, 0, 'Teaches you how to make Northrend Mulch.'),
+    (952057, 'Schematic: Bronze Sprinkler', 952015, SKILL_ENGINEERING, 150, 50000, 0, 'Teaches you how to make a Bronze Sprinkler.'),
+    (952058, 'Schematic: Thorium Sprinkler', 952016, SKILL_ENGINEERING, 260, 100000, 0, 'Teaches you how to make a Thorium Sprinkler.'),
+    (952059, 'Schematic: Fel Iron Sprinkler', 952017, SKILL_ENGINEERING, 330, 250000, 0, 'Teaches you how to make a Fel Iron Sprinkler.'),
+    (952060, 'Schematic: Cobalt Sprinkler', 952018, SKILL_ENGINEERING, 400, 500000, 0, 'Teaches you how to make a Cobalt Sprinkler.'),
+    (952061, 'Plans: Pruning Shears', 952019, SKILL_BLACKSMITHING, 150, 50000, 0, 'Teaches you how to make Pruning Shears.'),
+    (952062, 'Plans: Fel Iron Pruning Shears', 952020, SKILL_BLACKSMITHING, 325, 100000, 0, 'Teaches you how to make Fel Iron Pruning Shears.'),
+    (952063, 'Plans: Saronite Pruning Shears', 952021, SKILL_BLACKSMITHING, 400, 250000, 0, 'Teaches you how to make Saronite Pruning Shears.'),
 ]
+# Recipes that need a progression stage (mod-individual-progression only): item -> expansion
+RECIPE_EXPANSION = {952055: 1, 952056: 2, 952059: 1, 952060: 2, 952062: 1, 952063: 2}
+VENDOR_LISTS = [(952000, 0), (952001, 1), (952002, 2)]   # Botanist's list entry, highest expansion in it
 
 SEED_FIRST = 952100      # item entries
 YOUNG_FIRST = 952100     # gameobject entries
@@ -185,6 +229,7 @@ ITEM_CAN = 952000
 NPC_BOTANIST = 952000
 GO_MOUND_DRY, GO_MOUND_WET, GO_SPROUT, GO_BARREL = 952000, 952001, 952002, 952003
 SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL, SPELL_PLANT, SPELL_FERTILISE = 952002, 952003, 952004, 952005, 952006
+SPELL_INSTALL_SPRINKLER = 952007
 
 SEED_DISPLAY = 7287      # the acorn every seed in the game uses (Maple Seed)
 CAN_DISPLAY = 22198      # Water Bucket
@@ -203,6 +248,7 @@ SPELLS = [
     (SPELL_REFILL, 'Refill Watering Can', 'Refill your Guild Watering Can.', 16, 12483, 2820),        # 1.5 s
     (SPELL_PLANT, 'Plant Seeds', 'Plant seeds in one bed of your guild garden.', 20, VISUAL_WATER, 2820),  # 2.5 s, kneels
     (SPELL_FERTILISE, 'Fertilise Garden Bed', 'Fertilise one bed of your guild garden.', 20, VISUAL_WATER, 2820),  # 2.5 s, kneels
+    (SPELL_INSTALL_SPRINKLER, 'Install Sprinkler', 'Install a sprinkler at one bed of your guild garden.', 20, VISUAL_WATER, 2820),  # 2.5 s, kneels
 ]
 
 
@@ -391,6 +437,30 @@ def spell_rows(spell):
         spell.set(r, 136, spell.add_str(name))
         rows.append(r)
 
+    def craft(template, sid, item_id, name, reagents):
+        r = bytearray(template)
+        for i in range(136, 204):
+            if i not in (152, 169, 186, 203):
+                spell.set(r, i, 0)
+        spell.set(r, 0, sid)
+        for i in range(8):
+            spell.set(r, 52 + i, 0)
+            spell.set(r, 60 + i, 0)
+        for i, (rid, count) in enumerate(reagents):
+            spell.set(r, 52 + i, rid)
+            spell.set(r, 60 + i, count)
+        spell.set(r, 80, 0)             # makes 1
+        spell.set(r, 107, item_id)
+        spell.set(r, 136, spell.add_str(name))
+        return r
+
+    engineering = spell.find(ENGINEERING_TEMPLATE)
+    for item_id, name, sid, _rank, reagents, _days, _display, _quality in SPRINKLERS:
+        rows.append(craft(engineering, sid, item_id, name, reagents))
+    anvil = spell.find(KNIFE_TEMPLATE)
+    for item_id, name, sid, _rank, reagents, _bonus, _quality in SHEARS:
+        rows.append(craft(anvil, sid, item_id, name, reagents))
+
     r = bytearray(spell.find(KNIFE_TEMPLATE))
     for i in range(136, 204):
         if i not in (152, 169, 186, 203):
@@ -435,6 +505,10 @@ def ability_rows(sla):
     rows.append(row(SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 215, 235))
     for _item, _name, sid, rank, _reagents, _desc in FERTILISERS:
         rows.append(row(sid, SKILL_ALCHEMY, rank, rank + 15, rank + 35))
+    for sp in SPRINKLERS:
+        rows.append(row(sp[2], SKILL_ENGINEERING, sp[3], sp[3] + 15, sp[3] + 35))
+    for sh in SHEARS:
+        rows.append(row(sh[2], SKILL_BLACKSMITHING, sh[3], sh[3] + 15, sh[3] + 35))
     return rows
 
 
@@ -454,6 +528,8 @@ def item_rows(item):
         rows.append(r)
     for item_id, cls, sub, mat, display in [(ITEM_SAP, 7, 11, -1, SAP_DISPLAY), (ITEM_KNIFE, 15, 4, 1, KNIFE_DISPLAY)] + \
             [(f[0], 7, 11, -1, FERTILISER_DISPLAY) for f in FERTILISERS] + \
+            [(sp[0], 7, 3, 1, sp[6]) for sp in SPRINKLERS] + \
+            [(sh[0], 15, 4, 1, SHEARS_DISPLAY) for sh in SHEARS] + \
             [(rec[0], 9, 0, -1, RECIPE_DISPLAY) for rec in RECIPES]:
         r = bytearray(item.rs)
         for i, v in enumerate([item_id, cls, sub, -1, mat, display, 0, 0]):
@@ -543,6 +619,19 @@ def write_sql(spell, rows, path):
     w('  PRIMARY KEY (`id`)')
     w(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
     w('')
+    w('CREATE TABLE IF NOT EXISTS `guild_garden_sprinkler_part` (')
+    w('  `id` int unsigned NOT NULL,')
+    w("  `entry` int unsigned NOT NULL COMMENT 'gameobject_template entry',")
+    w("  `back` float NOT NULL COMMENT 'yards behind the bed''s first plot, away from the bed',")
+    w("  `side` float NOT NULL COMMENT 'yards to the right, looking along the bed',")
+    w("  `up` float NOT NULL COMMENT 'yards above the ground',")
+    w("  `yaw` float NOT NULL COMMENT 'degrees; 0 faces along the bed',")
+    w("  `pitch` float NOT NULL COMMENT 'degrees; tips the part forward',")
+    w("  `roll` float NOT NULL COMMENT 'degrees',")
+    w('  `scale` float NOT NULL,')
+    w('  PRIMARY KEY (`id`)')
+    w(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
+    w('')
     w('INSERT INTO `guild_garden_herb` (`seed`, `herb`, `young_entry`, `growing_entry`, `mature_entry`, `tier`, `expansion`, `bed_type`, `name`) VALUES')
     w(',\n'.join('(%d, %d, %d, %d, %d, %d, %d, %d, %s)' % (SEED_FIRST + n, h[1], YOUNG_FIRST + n, GROWING_FIRST + n, MATURE_FIRST + n, h[3], h[4], h[5], q(h[0]))
                  for n, h in enumerate(HERBS)) + ';')
@@ -553,6 +642,9 @@ def write_sql(spell, rows, path):
     w('INSERT IGNORE INTO `guild_garden_spawn` (`entry`, `x`, `y`, `z`, `o`) VALUES')
     w('(%d, %.2f, %.2f, %.2f, %.3f),' % ((NPC_BOTANIST,) + BOTANIST))
     w('(%d, %.2f, %.2f, %.2f, %.3f);' % ((GO_BARREL,) + BARREL))
+    w('-- Tuned in-game: change a row, then .garden sprinkler reload')
+    w('INSERT IGNORE INTO `guild_garden_sprinkler_part` (`id`, `entry`, `back`, `side`, `up`, `yaw`, `pitch`, `roll`, `scale`) VALUES')
+    w(',\n'.join('(%d, %d, %.2f, %.2f, %.2f, %.1f, %.1f, %.1f, %.2f)' % p for p in SPRINKLER_PARTS) + ';')
     w('INSERT IGNORE INTO `guild_garden_decor` (`id`, `entry`, `x`, `y`, `z`, `o`) VALUES')
     w(',\n'.join('(%d, %d, %.3f, %.3f, %.3f, %.3f)' % ((i + 1,) + d) for i, d in enumerate(DECOR)) + ';')
     w('')
@@ -574,6 +666,8 @@ def write_sql(spell, rows, path):
         objs.append((MATURE_FIRST + n, 3, h[6], h[0], h[7], h[8], MATURE_FIRST + n, 0, 1, 1, 1, 'go_guild_garden_crop'))
     for entry, name, display, lock, _item in LOTUSES:
         objs.append((entry, 3, display, name, 1.0, lock, entry, 0, 1, 1, 1, 'go_guild_garden_crop'))
+    for entry, name, display in SPRINKLER_OBJECTS:
+        objs.append((entry, 5, display, name, 1.0, 0, 0, 0, 0, 0, 0, ''))
     objs.sort()
     w(',\n'.join('(%d, %d, %d, %s, %s, %d, %d, %d, %d, %d, %d, %s)' % (o[0], o[1], o[2], q(o[3]), o[4], o[5], o[6], o[7], o[8], o[9], o[10], q(o[11])) for o in objs) + ';')
     w('')
@@ -597,37 +691,53 @@ def write_sql(spell, rows, path):
                  q('Carried while splicing: a 15% chance to keep the Garden Sap.')))
     for n, (item_id, name, _sid, _rank, _reagents, desc) in enumerate(FERTILISERS):
         items.append('(%d, 7, 11, %s, %d, %d, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, %s, -1)' % (item_id, q(name), FERTILISER_DISPLAY, FERTILISER_QUALITY[n], q(desc)))
+    for item_id, name, _sid, _rank, _reagents, days, display, quality in SPRINKLERS:
+        items.append('(%d, 7, 3, %s, %d, %d, 1, 0, %d, 30, 0, 5, 0, 0, 0, 0, %s, 1)' % (item_id, q(name), display, quality, 500 * days,
+                     q('Keeps one bed of your guild garden watered for %d day%s.' % (days, '' if days == 1 else 's'))))
+    for item_id, name, _sid, _rank, _reagents, bonus, quality in SHEARS:
+        items.append('(%d, 15, 4, %s, %d, %d, 1, 0, %d, 40, 0, 1, 0, 0, 0, 0, %s, 1)' % (item_id, q(name), SHEARS_DISPLAY, quality, 500 * bonus,
+                     q('Carried while harvesting the guild garden: +%d%% chance of a seed back.' % bonus)))
     w(',\n'.join(items) + ';')
     # Recipes are used up once learned (charges -1), like the game's own
-    w('INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `description`, `Material`) VALUES')
-    w(',\n'.join('(%d, 9, 0, %s, %d, 2, 1, %d, %d, 10, 1, 0, %d, %d, %d, 483, 0, -1, -1, %d, 6, -1, %s, -1)' % (rec[0], q(rec[1]), RECIPE_DISPLAY, rec[5], rec[5] // 4, rec[3], rec[4], rec[6], rec[2], q(rec[7]))
+    # Outland and Northrend recipes can't be used before their stage (item_guild_garden_recipe)
+    w('INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `description`, `Material`, `ScriptName`) VALUES')
+    w(',\n'.join('(%d, 9, 0, %s, %d, 2, 1, %d, %d, 10, 1, 0, %d, %d, %d, 483, 0, -1, -1, %d, 6, -1, %s, -1, %s)' % (rec[0], q(rec[1]), RECIPE_DISPLAY, rec[5], rec[5] // 4, rec[3], rec[4], rec[6], rec[2], q(rec[7]),
+                  q('item_guild_garden_recipe' if rec[0] in RECIPE_EXPANSION else ''))
                   for rec in RECIPES) + ';')
     w('DELETE FROM `item_dbc` WHERE `ID` BETWEEN 952000 AND 952199;')
     w('INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassid`, `Material`, `DisplayInfoID`, `InventoryType`, `SheatheType`) VALUES')
     w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAY) for n, h in enumerate(HERBS)]
                   + ['(%d, 7, 11, -1, -1, %d, 0, 0)' % (ITEM_SAP, SAP_DISPLAY), '(%d, 15, 4, -1, 1, %d, 0, 0)' % (ITEM_KNIFE, KNIFE_DISPLAY)]
                   + ['(%d, 7, 11, -1, -1, %d, 0, 0)' % (f[0], FERTILISER_DISPLAY) for f in FERTILISERS]
+                  + ['(%d, 7, 3, -1, 1, %d, 0, 0)' % (sp[0], sp[6]) for sp in SPRINKLERS]
+                  + ['(%d, 15, 4, -1, 1, %d, 0, 0)' % (sh[0], SHEARS_DISPLAY) for sh in SHEARS]
                   + ['(%d, 9, 0, -1, -1, %d, 0, 0)' % (rec[0], RECIPE_DISPLAY) for rec in RECIPES]) + ';')
     w('')
 
     # Botanist
     w('DELETE FROM `creature_template` WHERE `entry` = %d;' % NPC_BOTANIST)
-    w('INSERT INTO `creature_template` (`entry`, `name`, `subname`, `minlevel`, `maxlevel`, `faction`, `npcflag`, `unit_class`, `unit_flags`, `type`, `flags_extra`) VALUES')
-    w("(%d, 'Fern Greenbough', 'Guild Botanist', 80, 80, 35, 128, 1, 768, 7, 2);" % NPC_BOTANIST)
+    w('INSERT INTO `creature_template` (`entry`, `name`, `subname`, `minlevel`, `maxlevel`, `faction`, `npcflag`, `unit_class`, `unit_flags`, `type`, `flags_extra`, `ScriptName`) VALUES')
+    w("(%d, 'Fern Greenbough', 'Guild Botanist', 80, 80, 35, 129, 1, 768, 7, 2, 'npc_guild_garden_botanist');" % NPC_BOTANIST)
     w('DELETE FROM `creature_template_model` WHERE `CreatureID` = %d;' % NPC_BOTANIST)
     w('INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`, `VerifiedBuild`)')
     w('SELECT %d, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`, 0 FROM `creature_template_model` WHERE `CreatureID` = 28704;' % NPC_BOTANIST)
-    w('DELETE FROM `npc_vendor` WHERE `entry` = %d;' % NPC_BOTANIST)
+    # Three lists, picked by the player's progression stage: classic, + Outland, + Northrend recipes
+    w('DELETE FROM `npc_vendor` WHERE `entry` BETWEEN 952000 AND 952002;')
     w('INSERT INTO `npc_vendor` (`entry`, `slot`, `item`, `maxcount`, `incrtime`, `ExtendedCost`) VALUES')
-    vend = [(ITEM_CAN, 0)] + [(SEED_FIRST + n, 0) for n, h in enumerate(HERBS) if h[0] in STARTER_SEEDS] + [(rec[0], 0) for rec in RECIPES]
-    w(',\n'.join('(%d, %d, %d, 0, 0, 0)' % (NPC_BOTANIST, i, v[0]) for i, v in enumerate(vend)) + ';')
+    vend = [ITEM_CAN] + [SEED_FIRST + n for n, h in enumerate(HERBS) if h[0] in STARTER_SEEDS] + [rec[0] for rec in RECIPES]
+    vrows = []
+    for entry, expansion in VENDOR_LISTS:
+        items = [v for v in vend if RECIPE_EXPANSION.get(v, 0) <= expansion]
+        vrows += ['(%d, %d, %d, 0, 0, 0)' % (entry, i, v) for i, v in enumerate(items)]
+    w(',\n'.join(vrows) + ';')
     w('')
 
     # Gossip texts
-    w('DELETE FROM `npc_text` WHERE `ID` IN (952000, 952001);')
+    w('DELETE FROM `npc_text` WHERE `ID` IN (952000, 952001, 952002);')
     w('INSERT INTO `npc_text` (`ID`, `text0_0`, `Probability0`) VALUES')
     w("(952000, 'Dark, well-turned soil, ready for whatever the guild cares to grow.', 1),")
-    w("(952001, 'Rainwater for the guild garden. Fill your watering can here.', 1);")
+    w("(952001, 'Rainwater for the guild garden. Fill your watering can here.', 1),")
+    w("(952002, 'Good soil, clean water and a little patience. What can I do for the guild today?', 1);")
     w('')
 
     # Spells
@@ -642,7 +752,7 @@ def write_sql(spell, rows, path):
     w('INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES')
     names = [(SPELL_WATER_BED, 'spell_guild_garden_water'), (SPELL_WATER_GARDEN, 'spell_guild_garden_water'),
              (SPELL_REFILL, 'spell_guild_garden_refill'), (SPELL_PLANT, 'spell_guild_garden_plant'),
-             (SPELL_FERTILISE, 'spell_guild_garden_fertilise')]
+             (SPELL_FERTILISE, 'spell_guild_garden_fertilise'), (SPELL_INSTALL_SPRINKLER, 'spell_guild_garden_sprinkler')]
     index = {h[0]: n for n, h in enumerate(HERBS)}
     names += [(SPLICE_FIRST + index[sp[0]], 'spell_guild_garden_splice') for sp in SPLICES]
     w(',\n'.join("(%d, '%s')" % n for n in names) + ';')

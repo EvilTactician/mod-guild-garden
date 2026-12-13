@@ -1,9 +1,9 @@
-# Guild Garden 0.3.2
+# Guild Garden 0.4.0
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.3.2-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.4.0-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -17,7 +17,8 @@ grown herbs, trading travel for time and tending without replacing open-world ga
 ## What it does
 
 - **Beds and plots** at the guild house on GM Island: five beds of four plots, plus a pond bed and a
-  shaded bed for later. The first bed comes with the house.
+  shaded bed of two. A guild buys its beds from the Guild Botanist: beds 1 to 5 in order (50g to
+  1,000g), the pond bed once it has bed 2 and the shaded bed once it has bed 3.
 - **Growth you can see**: a seedling, a young plant, a growing plant, then a herb node you gather as usual, with
   the herb's own Herbalism requirement and skill-ups. Crops keep growing while the server is off.
 - **Planting**: choose a seed and a short cast plants the whole bed. The menu offers the seed you
@@ -56,7 +57,15 @@ grown herbs, trading travel for time and tending without replacing open-world ga
 - **Rare pets**: one harvest in 3000 gives a companion pet the harvester doesn't have yet, which one
   depending on the bed.
 
-Still to come: sprinklers, Pruning Shears and buying beds.
+- **Sprinklers**: Engineers make Bronze, Thorium, Fel Iron and Cobalt Sprinklers, which keep one bed
+  watered for 1, 3, 5 or 7 days. "Install a sprinkler" puts one at a bed (a new one replaces a
+  running one), and a valve with a misting pipe stands at the bed's first plot while it runs.
+- **Pruning Shears**: Blacksmiths make Pruning Shears (+5% chance of a seed back), Fel Iron (+10%)
+  and Saronite (+15%). Only the best pair in your bags counts.
+- **Progression**: with mod-individual-progression, the Botanist only sells Outland and Northrend
+  recipes once you have reached them, and they can't be learned before then.
+- **The plot menu** keeps to one line per action: an action with several choices (seeds,
+  fertilisers, sprinklers) opens its own page.
 
 ## Requirements
 
@@ -95,7 +104,8 @@ patches. Packing needs [StormLib](https://github.com/ladislav-zezula/StormLib); 
 | `.garden grow` | Makes every crop in your guild's garden fully grown. |
 | `.garden reset [bed]` | Clears every plot of your guild's garden, or of one bed. |
 | `.garden visual <kit>` | Plays a visual kit at the nearest plot, to try other effects. |
-| `.garden bed add <2-7>` / `.garden bed remove <2-7>` | Gives your guild a bed, or takes it away (6 is the pond bed, 7 the shaded bed). |
+| `.garden bed add <1-7>` / `.garden bed remove <1-7>` | Gives your guild a bed, or takes it away (6 is the pond bed, 7 the shaded bed). |
+| `.garden sprinkler reload` | Rereads `guild_garden_sprinkler_part` (where each part of a sprinkler sits) and rebuilds running sprinklers. |
 | `.garden plot <id>` | Moves a plot to where you stand. |
 | `.garden spawn botanist` / `.garden spawn barrel` | Moves the Botanist or the Rain Barrel to where you stand. |
 

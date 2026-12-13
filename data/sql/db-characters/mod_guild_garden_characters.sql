@@ -2,7 +2,9 @@
 
 CREATE TABLE IF NOT EXISTS `guild_garden_bed` (
   `guild` int unsigned NOT NULL,
-  `bed` tinyint unsigned NOT NULL COMMENT 'bed 1 comes with the house and has no row',
+  `bed` tinyint unsigned NOT NULL COMMENT '1-5 normal, 6 pond, 7 shaded',
+  `sprinkler_until` int unsigned NOT NULL DEFAULT 0 COMMENT 'unix time its sprinkler stops, 0 for none',
+  `sprinkler_item` int unsigned NOT NULL DEFAULT 0 COMMENT 'the sprinkler item installed',
   PRIMARY KEY (`guild`, `bed`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

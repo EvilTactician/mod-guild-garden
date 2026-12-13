@@ -68,8 +68,9 @@ GuildGarden.SeedChance.Mulch = 75
 #    GuildGarden.Rank.Plant
 #    GuildGarden.Rank.Tend
 #    GuildGarden.Rank.Harvest
-#        Description: The lowest guild rank allowed to plant, to tend (water and fertilise), and
-#                     to harvest. Ranks are numbered by their place in the guild's rank list, from
+#    GuildGarden.Rank.Expand
+#        Description: The lowest guild rank allowed to plant, to tend (water, fertilise and install
+#                     sprinklers), to harvest, and to buy beds at the Guild Botanist. Ranks are numbered by their place in the guild's rank list, from
 #                     the top. A guild has 5 to 10 ranks; these are the default ones, which guilds
 #                     can rename:
 #                         0 - Guild Master
@@ -80,12 +81,30 @@ GuildGarden.SeedChance.Mulch = 75
 #                         5-9 - any ranks a guild adds below Initiate
 #                     A player may act at this rank or any rank above it. For example, 3 lets
 #                     Members, Veterans, Officers and the Guild Master plant; 9 lets everyone.
-#        Default:     1 (Officers and the Guild Master)
+#        Default:     1 (Officers and the Guild Master) for Plant, Tend and Harvest;
+#                     0 (the Guild Master) for Expand
 #
 
 GuildGarden.Rank.Plant = 1
 GuildGarden.Rank.Tend = 1
 GuildGarden.Rank.Harvest = 1
+GuildGarden.Rank.Expand = 0
+
+#
+#    GuildGarden.BedCost.1 ... GuildGarden.BedCost.7
+#        Description: Gold the Guild Botanist charges for each bed. A guild house starts with no
+#                     beds. Beds 1-5 are bought in order; the pond bed (6) needs bed 2 and the
+#                     shaded bed (7) needs bed 3.
+#        Default:     50, 100, 250, 500, 1000, 100, 250
+#
+
+GuildGarden.BedCost.1 = 50
+GuildGarden.BedCost.2 = 100
+GuildGarden.BedCost.3 = 250
+GuildGarden.BedCost.4 = 500
+GuildGarden.BedCost.5 = 1000
+GuildGarden.BedCost.6 = 100
+GuildGarden.BedCost.7 = 250
 
 #
 #    GuildGarden.Progression.TBC
@@ -203,3 +222,13 @@ GuildGarden.Lotus.Kit = 267
 #
 
 GuildGarden.PetOneIn = 3000
+
+#
+#    GuildGarden.Sprinkler.SubtleMist
+#        Description: Sprinklers spray a softer mist (1) instead of the full one (0). Where each
+#                     part of a sprinkler sits is set in the world table guild_garden_sprinkler_part;
+#                     after changing it, .garden sprinkler reload.
+#        Default:     0
+#
+
+GuildGarden.Sprinkler.SubtleMist = 0

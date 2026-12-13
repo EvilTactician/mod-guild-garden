@@ -14,6 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
+class Creature;
 class GameObject;
 class Map;
 class Player;
@@ -40,6 +41,22 @@ namespace GuildGarden
 
     constexpr uint32 GO_LOTUS_FIRST = 952290;  // Black, Fel, Frost Lotus
     constexpr uint32 SPELL_FERTILISE = 952006;
+    constexpr uint32 SPELL_SPRINKLER = 952007;
+
+    constexpr uint32 GO_SPRINKLER_MIST = 952282;
+    constexpr uint32 GO_SPRINKLER_MIST_SUBTLE = 952283;
+    constexpr uint32 NPC_TEXT_BOTANIST = 952002;
+
+    // Sprinklers: item, days, and Pruning Shears: item, seed chance bonus (best first)
+    struct SprinklerInfo { uint32 item; uint32 days; };
+    constexpr SprinklerInfo SPRINKLERS[4] = { { 952007, 1 }, { 952008, 3 }, { 952009, 5 }, { 952010, 7 } };
+    struct ShearsInfo { uint32 item; float bonus; };
+    constexpr ShearsInfo SHEARS[3] = { { 952013, 15.0f }, { 952012, 10.0f }, { 952011, 5.0f } };
+
+    // Botanist's lists: classic, + Outland, + Northrend recipes
+    constexpr uint32 VENDOR_CLASSIC = 952000;
+    constexpr uint32 VENDOR_OUTLAND = 952001;
+    constexpr uint32 VENDOR_NORTHREND = 952002;
 
     enum Fertiliser : uint8
     {
@@ -90,7 +107,11 @@ namespace GuildGarden
         ACTION_WATER_GARDEN = 3,
         ACTION_REFILL       = 4,
         ACTION_BACK         = 5,
+        ACTION_PAGE_PLANT   = 6,
+        ACTION_PAGE_FERTILISE = 7,
+        ACTION_PAGE_SPRINKLER = 8,
         ACTION_FERTILISE_BASE = 600,
+        ACTION_SPRINKLER_BASE = 700,
         ACTION_TIER_BASE    = 500,
         ACTION_PLANT_BASE   = 1000
     };
@@ -100,6 +121,7 @@ namespace GuildGarden
         PERM_PLANT   = 0,
         PERM_TEND    = 1,
         PERM_HARVEST = 2,
+        PERM_EXPAND  = 3,
         PERM_MAX
     };
 
@@ -157,6 +179,24 @@ namespace GuildGarden
         uint8 mutation = MUTATION_UNROLLED;
     };
 
+    struct SprinklerPart
+    {
+        uint32 entry = 0;
+        float back = 0.0f;   // yards behind plot 1, away from the bed
+        float side = 0.0f;   // yards to the right, looking along the bed
+        float up = 0.0f;     // yards above the ground
+        float yaw = 0.0f;    // radians; 0 faces along the bed
+        float pitch = 0.0f;  // radians; tips the part forward
+        float roll = 0.0f;   // radians
+        float scale = 1.0f;
+    };
+
+    struct BedSprinkler
+    {
+        uint32 until = 0; // unix time it stops
+        uint32 item = 0;
+    };
+
     struct PlotSpawn
     {
         ObjectGuid mound;
@@ -174,6 +214,9 @@ namespace GuildGarden
         bool dirty = false;
         bool respawnExtras = false;
         std::set<uint8> beds;
+        std::map<uint8, BedSprinkler> sprinklers;
+        std::map<uint8, std::vector<ObjectGuid>> sprinklerParts;
+        bool respawnSprinklers = false;
         std::map<uint32, PlotState> plots;
         std::map<uint32, PlotSpawn> spawns;
         std::set<ObjectGuid> visitors;
@@ -215,6 +258,15 @@ namespace GuildGarden
         bool CanPlant(Player* player);
         bool CanFertilise(Player* player);
         void Fertilise(Player* player);
+        bool CanInstallSprinkler(Player* player);
+        void InstallSprinkler(Player* player);
+
+        // Botanist: goods by progression stage, and buying beds
+        bool BotanistGossipHello(Player* player, Creature* creature);
+        bool BotanistGossipSelect(Player* player, Creature* creature, uint32 action);
+
+        // Gated recipes (mod-individual-progression only)
+        bool CanLearnRecipe(Player* player, uint32 itemId);
 
         // Splicing
         bool CanSplice(Player* player, uint32 spellId);
@@ -229,6 +281,7 @@ namespace GuildGarden
         bool MoveSpawn(Player* player, uint32 entry);
         bool ResetBeds(Player* player, uint8 bed);
         bool PlayKitNearest(Player* player, uint32 kit);
+        void ReloadSprinklers();
 
     private:
         Manager() = default;
@@ -259,12 +312,19 @@ namespace GuildGarden
         void Refresh(Garden& garden, Map* map);
         void Despawn(Garden& garden, Map* map);
         void RemoveObject(Map* map, ObjectGuid& guid);
-        GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground);
+        GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground, float pitch = 0.0f, float roll = 0.0f);
+        void RefreshSprinklers(Garden& garden, Map* map, uint32 now);
+        void RemoveSprinkler(Garden& garden, Map* map, uint8 bed);
+        BedSprinkler const* GetSprinkler(Garden const& garden, uint8 bed, uint32 now) const;
+        void LoadSprinklerParts();
+        uint32 GetBedCost(uint8 bed) const;
+        bool CanBuyBed(Garden const& garden, uint8 bed) const;
+        static std::string BedName(uint8 bed);
 
         void SendInspect(Player* player, Garden& garden, uint32 plotId);
         void PlayKit(GameObject* go, uint32 kit) const;   // on an invisible helper at the object
         void Splash(GameObject* mound) const;
-        void SendPlotMenu(Player* player, GameObject* go, Garden& garden, uint32 plotId, int32 tier);
+        void SendPlotMenu(Player* player, GameObject* go, Garden& garden, uint32 plotId, int32 page);
 
         std::recursive_mutex _lock;
 
@@ -282,6 +342,8 @@ namespace GuildGarden
         std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _pendingPlant; // player -> bed, herb index
         std::unordered_map<ObjectGuid, uint32> _lastSeed; // player -> seed they planted last
         std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _pendingFertilise; // player -> bed, item
+        std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _pendingSprinkler; // player -> bed, item
+        std::vector<SprinklerPart> _sprinklerParts;
 
         bool IsGardenCrop(uint32 entry) const;
         uint32 FertiliserFits(uint32 item, Herb const& herb) const; // fertiliser type, or 0 if it doesn't suit
@@ -308,7 +370,7 @@ namespace GuildGarden
         uint32 _canCharges = 20;
         float _seedChanceWorld = 10.0f;
         float _seedChanceHarvest = 35.0f;
-        uint32 _ranks[PERM_MAX] = { 1, 1, 1 };
+        uint32 _ranks[PERM_MAX] = { 1, 1, 1, 0 };
         uint32 _stageTbc = 8;
         uint32 _stageWotlk = 13;
         uint32 _updateMs = 30000;
@@ -328,6 +390,8 @@ namespace GuildGarden
         uint32 _fertiliseKit = 53;
         uint32 _petOneIn = 3000;
         uint32 _wetDelayMs = 500;
+        bool _subtleMist = false;
+        uint32 _bedCost[BED_LAST + 1] = { 0, 50, 100, 250, 500, 1000, 100, 250 }; // gold
     };
 }
 
