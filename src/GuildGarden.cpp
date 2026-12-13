@@ -614,7 +614,7 @@ namespace GuildGarden
         }
     }
 
-    GameObject* Manager::SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground, float pitch, float roll)
+    GameObject* Manager::SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground, float pitch, float roll, float scale)
     {
         if (!sObjectMgr->GetGameObjectTemplate(entry))
             return nullptr;
@@ -634,6 +634,10 @@ namespace GuildGarden
             delete go;
             return nullptr;
         }
+
+        // The client only takes an object's size when it first sees it, so it is set before the object appears
+        if (scale != 1.0f)
+            go->SetObjectScale(go->GetGOInfo()->size * scale);
 
         // Not spawned by default and no respawn delay: visible from the start, and gone for good when deleted
         go->SetSpawnedByDefault(false);
@@ -783,16 +787,20 @@ namespace GuildGarden
                 RemoveObject(map, spawn.crop);
                 spawn.cropEntry = 0;
                 if (cropEntry)
-                    if (GameObject* go = SpawnObject(map, cropEntry, garden.phase, tmpl.x, tmpl.y, tmpl.z, tmpl.o, true))
+                {
+                    // Fertilised crops grow bigger
+                    float scale = 1.0f;
+                    auto plot = garden.plots.find(plotId);
+                    if (IsGardenCrop(cropEntry) && plot != garden.plots.end() && plot->second.fertiliser)
+                        scale = plot->second.fertiliser == FERTILISER_MULCH ? 1.3f : 1.15f;
+
+                    if (GameObject* go = SpawnObject(map, cropEntry, garden.phase, tmpl.x, tmpl.y, tmpl.z, tmpl.o, true, 0.0f, 0.0f, scale))
                     {
-                        // Fertilised crops grow bigger
-                        auto plot = garden.plots.find(plotId);
-                        if (IsGardenCrop(cropEntry) && plot != garden.plots.end() && plot->second.fertiliser)
-                            go->SetObjectScale(go->GetGOInfo()->size * (plot->second.fertiliser == FERTILISER_MULCH ? 1.3f : 1.15f));
                         spawn.crop = go->GetGUID();
                         spawn.cropEntry = cropEntry;
                         _objects[spawn.crop] = { garden.guildId, plotId };
                     }
+                }
             }
         }
 
@@ -2158,11 +2166,8 @@ namespace GuildGarden
                 float o = Position::NormalizeOrientation(facing + part.yaw);
 
                 ObjectGuid guid;
-                if (GameObject* go = SpawnObject(map, entry, garden.phase, x, y, z, o, false, part.pitch, part.roll))
-                {
-                    go->SetObjectScale(go->GetGOInfo()->size * part.scale);
+                if (GameObject* go = SpawnObject(map, entry, garden.phase, x, y, z, o, false, part.pitch, part.roll, part.scale))
                     guid = go->GetGUID();
-                }
                 parts.push_back(guid);
             }
         }

@@ -312,7 +312,7 @@ namespace GuildGarden
         void Refresh(Garden& garden, Map* map);
         void Despawn(Garden& garden, Map* map);
         void RemoveObject(Map* map, ObjectGuid& guid);
-        GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground, float pitch = 0.0f, float roll = 0.0f);
+        GameObject* SpawnObject(Map* map, uint32 entry, uint32 phase, float x, float y, float z, float o, bool ground, float pitch = 0.0f, float roll = 0.0f, float scale = 1.0f);
         void RefreshSprinklers(Garden& garden, Map* map, uint32 now);
         void RemoveSprinkler(Garden& garden, Map* map, uint8 bed);
         BedSprinkler const* GetSprinkler(Garden const& garden, uint8 bed, uint32 now) const;
