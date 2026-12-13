@@ -11,6 +11,8 @@
 #include "Player.h"
 #include "ScriptedGossip.h"
 #include "ScriptMgr.h"
+#include "Spell.h"
+#include "SpellMgr.h"
 #include "SpellScript.h"
 #include "SpellScriptLoader.h"
 
@@ -272,7 +274,13 @@ public:
 
     bool OnUse(Player* player, Item* item, SpellCastTargets const& /*targets*/) override
     {
-        return !sGuildGarden->CanLearnRecipe(player, item->GetEntry());
+        if (sGuildGarden->CanLearnRecipe(player, item->GetEntry()))
+            return false;
+
+        // Stop the learning animation the client has already started, and free the item
+        if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(item->GetTemplate()->Spells[0].SpellId))
+            Spell::SendCastResult(player, spellInfo, 0, SPELL_FAILED_DONT_REPORT);
+        return true;
     }
 };
 
