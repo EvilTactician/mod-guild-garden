@@ -186,7 +186,8 @@ SPRINKLER_PARTS = [
     (3, GO_MIST, 1.1, 0.0, 0.4, 0.0, 90.0, 0.0, 1.0),
 ]
 
-# Lotus mutations: object entry, name, display, lock, loot item
+# Lotus mutations: object entry, name, display, lock, loot item; the Lotus drops from reference entry + LOTUS_REF_OFFSET
+LOTUS_REF_OFFSET = 700
 GO_LOTUS_FIRST = 952290
 LOTUSES = [
     (952290, 'Black Lotus', 4636, 1124, 13468),
@@ -676,12 +677,14 @@ def write_sql(spell, rows, path):
     w('DELETE FROM `gameobject_loot_template` WHERE `Entry` BETWEEN 952200 AND 952299;')
     w('INSERT INTO `gameobject_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES')
     # A Lotus comes through a reference, so gathering companions (mod-companion-auras) don't see it as
-    # the node's main item and give a second one; the crop's herbs are added by the module
+    # the node's main item and give a second one; the crop's herbs are added by the module.
+    # The reference ids must not be gameobject loot ids: the core looks references up in the
+    # gameobject loot store when it checks for quest loot, and a match with itself loops forever.
     w(',\n'.join(['(%d, %d, 0, 100, 0, 1, 0, 2, 4, %s)' % (MATURE_FIRST + n, h[1], q('Guild garden: ' + h[0])) for n, h in enumerate(HERBS)]
-                  + ['(%d, %d, %d, 100, 0, 1, 0, 1, 1, %s)' % (entry, entry, entry, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES]) + ';')
-    w('DELETE FROM `reference_loot_template` WHERE `Entry` BETWEEN 952290 AND 952299;')
+                  + ['(%d, %d, %d, 100, 0, 1, 0, 1, 1, %s)' % (entry, entry + LOTUS_REF_OFFSET, entry + LOTUS_REF_OFFSET, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES]) + ';')
+    w('DELETE FROM `reference_loot_template` WHERE `Entry` BETWEEN 952990 AND 952999;')
     w('INSERT INTO `reference_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES')
-    w(',\n'.join('(%d, %d, 0, 100, 0, 1, 0, 1, 1, %s)' % (entry, item, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES) + ';')
+    w(',\n'.join('(%d, %d, 0, 100, 0, 1, 0, 1, 1, %s)' % (entry + LOTUS_REF_OFFSET, item, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES) + ';')
     w('')
 
     # Items

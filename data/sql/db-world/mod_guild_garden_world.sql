@@ -336,14 +336,14 @@ INSERT INTO `gameobject_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, 
 (952241, 36903, 0, 100, 0, 1, 0, 2, 4, 'Guild garden: Adder''s Tongue'),
 (952242, 36905, 0, 100, 0, 1, 0, 2, 4, 'Guild garden: Lichbloom'),
 (952243, 36906, 0, 100, 0, 1, 0, 2, 4, 'Guild garden: Icethorn'),
-(952290, 952290, 952290, 100, 0, 1, 0, 1, 1, 'Guild garden: Black Lotus'),
-(952291, 952291, 952291, 100, 0, 1, 0, 1, 1, 'Guild garden: Fel Lotus'),
-(952292, 952292, 952292, 100, 0, 1, 0, 1, 1, 'Guild garden: Frost Lotus');
-DELETE FROM `reference_loot_template` WHERE `Entry` BETWEEN 952290 AND 952299;
+(952290, 952990, 952990, 100, 0, 1, 0, 1, 1, 'Guild garden: Black Lotus'),
+(952291, 952991, 952991, 100, 0, 1, 0, 1, 1, 'Guild garden: Fel Lotus'),
+(952292, 952992, 952992, 100, 0, 1, 0, 1, 1, 'Guild garden: Frost Lotus');
+DELETE FROM `reference_loot_template` WHERE `Entry` BETWEEN 952990 AND 952999;
 INSERT INTO `reference_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES
-(952290, 13468, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Black Lotus'),
-(952291, 22794, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Fel Lotus'),
-(952292, 36908, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Frost Lotus');
+(952990, 13468, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Black Lotus'),
+(952991, 22794, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Fel Lotus'),
+(952992, 36908, 0, 100, 0, 1, 0, 1, 1, 'Guild garden: Frost Lotus');
 
 DELETE FROM `item_template` WHERE `entry` BETWEEN 952000 AND 952199;
 INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `maxcount`, `stackable`, `bonding`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`, `description`, `Material`) VALUES
