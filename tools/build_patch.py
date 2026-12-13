@@ -658,7 +658,7 @@ def write_sql(spell, rows, path):
     objs = [
         (GO_MOUND_DRY, 10, 4951, 'Garden Plot', 0.8, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
         (GO_MOUND_WET, 10, 49, 'Garden Plot', 0.3, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
-        (GO_SPROUT, 10, 267, 'Seedling', 0.35, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
+        (GO_SPROUT, 10, 267, 'Seedling', 0.18, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
         (GO_BARREL, 10, 7483, 'Rain Barrel', 1.0, 0, 0, 0, 0, 0, 0, 'go_guild_garden_barrel'),
     ]
     for n, h in enumerate(HERBS):

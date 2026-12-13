@@ -148,7 +148,7 @@ DELETE FROM `gameobject_template` WHERE `entry` BETWEEN 952000 AND 952399;
 INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `Data0`, `Data1`, `Data2`, `Data3`, `Data4`, `Data5`, `ScriptName`) VALUES
 (952000, 10, 4951, 'Garden Plot', 0.8, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
 (952001, 10, 49, 'Garden Plot', 0.3, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
-(952002, 10, 267, 'Seedling', 0.35, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
+(952002, 10, 267, 'Seedling', 0.18, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
 (952003, 10, 7483, 'Rain Barrel', 1.0, 0, 0, 0, 0, 0, 0, 'go_guild_garden_barrel'),
 (952100, 10, 269, 'Peacebloom', 0.2, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
 (952101, 10, 270, 'Silverleaf', 0.24, 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'),
