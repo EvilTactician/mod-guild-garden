@@ -35,6 +35,25 @@ namespace GuildGarden
     constexpr uint32 ITEM_SPRING_WATER = 159;
     constexpr uint32 ITEM_GARDEN_SAP = 952001;
     constexpr uint32 ITEM_GRAFTING_KNIFE = 952002;
+    constexpr uint32 ITEM_COMPOST = 952003;
+    constexpr uint32 ITEM_MULCH_FIRST = 952004; // classic, Outland, Northrend
+
+    constexpr uint32 GO_LOTUS_FIRST = 952290;  // Black, Fel, Frost Lotus
+    constexpr uint32 SPELL_FERTILISE = 952006;
+
+    enum Fertiliser : uint8
+    {
+        FERTILISER_NONE    = 0,
+        FERTILISER_COMPOST = 1,
+        FERTILISER_MULCH   = 2
+    };
+
+    enum Mutation : uint8
+    {
+        MUTATION_UNROLLED = 0,
+        MUTATION_NONE     = 1,
+        MUTATION_LOTUS    = 2
+    };
 
     constexpr uint32 SPELL_WATER_BED = 952002;
     constexpr uint32 SPELL_WATER_GARDEN = 952003;
@@ -71,6 +90,7 @@ namespace GuildGarden
         ACTION_WATER_GARDEN = 3,
         ACTION_REFILL       = 4,
         ACTION_BACK         = 5,
+        ACTION_FERTILISE_BASE = 600,
         ACTION_TIER_BASE    = 500,
         ACTION_PLANT_BASE   = 1000
     };
@@ -132,6 +152,9 @@ namespace GuildGarden
         double progress = 0.0;  // growth seconds so far
         uint32 updatedAt = 0;   // unix time progress was worked out at
         uint32 waterUntil = 0;  // unix time the water runs out (when the plant reaches its next stage)
+        uint8 fertiliser = FERTILISER_NONE;
+        uint8 waterings = 0;    // times watered this crop, for the Lotus chance
+        uint8 mutation = MUTATION_UNROLLED;
     };
 
     struct PlotSpawn
@@ -190,6 +213,8 @@ namespace GuildGarden
         void Water(Player* player, uint32 spellId, bool fromItem);
         bool CanRefill(Player* player);
         bool CanPlant(Player* player);
+        bool CanFertilise(Player* player);
+        void Fertilise(Player* player);
 
         // Splicing
         bool CanSplice(Player* player, uint32 spellId);
@@ -256,6 +281,12 @@ namespace GuildGarden
         std::unordered_map<ObjectGuid, uint32> _pendingBed;  // player -> bed to water
         std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _pendingPlant; // player -> bed, herb index
         std::unordered_map<ObjectGuid, uint32> _lastSeed; // player -> seed they planted last
+        std::unordered_map<ObjectGuid, std::pair<uint32, uint32>> _pendingFertilise; // player -> bed, item
+
+        bool IsGardenCrop(uint32 entry) const;
+        uint32 FertiliserFits(uint32 item, Herb const& herb) const; // fertiliser type, or 0 if it doesn't suit
+        uint32 CountFertilisable(Garden& garden, uint8 bed, uint32 item, uint32 now);
+        void RollMutation(Garden& garden, uint32 plotId, PlotState& state, Map* map);
         std::unordered_map<ObjectGuid, uint32> _lootGenerated; // herb node -> loot generation time already handled
 
         struct Splice
@@ -277,17 +308,24 @@ namespace GuildGarden
         uint32 _canCharges = 20;
         float _seedChanceWorld = 10.0f;
         float _seedChanceHarvest = 35.0f;
-        uint32 _ranks[PERM_MAX] = { 9, 9, 9 };
+        uint32 _ranks[PERM_MAX] = { 1, 1, 1 };
         uint32 _stageTbc = 8;
         uint32 _stageWotlk = 13;
         uint32 _updateMs = 30000;
-        uint32 _sproutDelayMs = 4000;
+        uint32 _sproutDelayMs = 6000;
         uint32 _waterKit = 136;
         float _sapChance = 25.0f;
-        float _discoverNext = 20.0f;
-        float _discoverAfter = 8.0f;
+        float _discoverNext = 15.0f;
+        float _discoverAfter = 5.0f;
         uint32 _discoverGuarantee = 8;
         float _knifeChance = 15.0f;
+        float _seedChanceCompost = 55.0f;
+        float _seedChanceMulch = 75.0f;
+        float _lotusBase = 1.5f;
+        float _lotusMulch = 3.0f;
+        float _lotusPerWatering = 0.5f;
+        uint32 _lotusKit = 70;
+        uint32 _petOneIn = 3000;
         uint32 _wetDelayMs = 500;
     };
 }

@@ -28,6 +28,7 @@
 #include "WorldPacket.h"
 #include "WorldSession.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace GuildGarden
@@ -111,19 +112,26 @@ namespace GuildGarden
         _canCharges = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("GuildGarden.WateringCanCharges", 20));
         _seedChanceWorld = sConfigMgr->GetOption<float>("GuildGarden.SeedChance.World", 10.0f);
         _seedChanceHarvest = sConfigMgr->GetOption<float>("GuildGarden.SeedChance.Harvest", 35.0f);
-        _ranks[PERM_PLANT] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Plant", 9);
-        _ranks[PERM_TEND] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Tend", 9);
-        _ranks[PERM_HARVEST] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Harvest", 9);
+        _ranks[PERM_PLANT] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Plant", 1);
+        _ranks[PERM_TEND] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Tend", 1);
+        _ranks[PERM_HARVEST] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Harvest", 1);
         _stageTbc = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.TBC", 8);
         _stageWotlk = sConfigMgr->GetOption<uint32>("GuildGarden.Progression.WotLK", 13);
         _updateMs = std::max<uint32>(5, sConfigMgr->GetOption<uint32>("GuildGarden.UpdateSeconds", 30)) * IN_MILLISECONDS;
-        _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 4000);
+        _sproutDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.SeedlingDelayMs", 6000);
         _waterKit = sConfigMgr->GetOption<uint32>("GuildGarden.WaterSplashKit", 136);
         _sapChance = sConfigMgr->GetOption<float>("GuildGarden.SapChance", 25.0f);
-        _discoverNext = sConfigMgr->GetOption<float>("GuildGarden.Discovery.Next", 20.0f);
-        _discoverAfter = sConfigMgr->GetOption<float>("GuildGarden.Discovery.After", 8.0f);
+        _discoverNext = sConfigMgr->GetOption<float>("GuildGarden.Discovery.Next", 15.0f);
+        _discoverAfter = sConfigMgr->GetOption<float>("GuildGarden.Discovery.After", 5.0f);
         _discoverGuarantee = sConfigMgr->GetOption<uint32>("GuildGarden.Discovery.Guarantee", 8);
         _knifeChance = sConfigMgr->GetOption<float>("GuildGarden.GraftingKnifeChance", 15.0f);
+        _seedChanceCompost = sConfigMgr->GetOption<float>("GuildGarden.SeedChance.Compost", 55.0f);
+        _seedChanceMulch = sConfigMgr->GetOption<float>("GuildGarden.SeedChance.Mulch", 75.0f);
+        _lotusBase = sConfigMgr->GetOption<float>("GuildGarden.Lotus.Chance", 1.5f);
+        _lotusMulch = sConfigMgr->GetOption<float>("GuildGarden.Lotus.MulchBonus", 3.0f);
+        _lotusPerWatering = sConfigMgr->GetOption<float>("GuildGarden.Lotus.WateringBonus", 0.5f);
+        _lotusKit = sConfigMgr->GetOption<uint32>("GuildGarden.Lotus.SparkleKit", 70);
+        _petOneIn = sConfigMgr->GetOption<uint32>("GuildGarden.PetOneIn", 3000);
         _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 500);
     }
 
@@ -281,7 +289,7 @@ namespace GuildGarden
             } while (result->NextRow());
         }
 
-        if (QueryResult result = CharacterDatabase.Query("SELECT `plot`, `seed`, `progress`, `updated_at`, `water_until` FROM `guild_garden_plot` WHERE `guild` = {}", guildId))
+        if (QueryResult result = CharacterDatabase.Query("SELECT `plot`, `seed`, `progress`, `updated_at`, `water_until`, `fertiliser`, `waterings`, `mutation` FROM `guild_garden_plot` WHERE `guild` = {}", guildId))
         {
             do
             {
@@ -291,6 +299,9 @@ namespace GuildGarden
                 state.progress = fields[2].Get<double>();
                 state.updatedAt = fields[3].Get<uint32>();
                 state.waterUntil = fields[4].Get<uint32>();
+                state.fertiliser = fields[5].Get<uint8>();
+                state.waterings = fields[6].Get<uint8>();
+                state.mutation = fields[7].Get<uint8>();
                 if (GetHerbBySeed(state.seed))
                     garden.plots[fields[0].Get<uint32>()] = state;
             } while (result->NextRow());
@@ -501,8 +512,8 @@ namespace GuildGarden
 
     void Manager::SavePlot(uint32 guildId, uint32 plotId, PlotState const& state) const
     {
-        CharacterDatabase.Execute("REPLACE INTO `guild_garden_plot` (`guild`, `plot`, `seed`, `progress`, `updated_at`, `water_until`) VALUES ({}, {}, {}, {}, {}, {})",
-            guildId, plotId, state.seed, state.progress, state.updatedAt, state.waterUntil);
+        CharacterDatabase.Execute("REPLACE INTO `guild_garden_plot` (`guild`, `plot`, `seed`, `progress`, `updated_at`, `water_until`, `fertiliser`, `waterings`, `mutation`) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})",
+            guildId, plotId, state.seed, state.progress, state.updatedAt, state.waterUntil, state.fertiliser, state.waterings, state.mutation);
     }
 
     void Manager::DeletePlot(uint32 guildId, uint32 plotId) const
@@ -661,7 +672,11 @@ namespace GuildGarden
                         case STAGE_SPROUT: cropEntry = GO_SPROUT; break;
                         case STAGE_YOUNG:  cropEntry = herb->youngEntry; break;
                         case STAGE_GROWING: cropEntry = herb->growingEntry; break;
-                        case STAGE_MATURE: cropEntry = herb->matureEntry; break;
+                        case STAGE_MATURE:
+                            if (state.mutation == MUTATION_UNROLLED)
+                                RollMutation(garden, plotId, state, map);
+                            cropEntry = state.mutation == MUTATION_LOTUS ? GO_LOTUS_FIRST + (herb->tier - 4) : herb->matureEntry;
+                            break;
                         default: break;
                     }
                 }
@@ -706,6 +721,10 @@ namespace GuildGarden
                 if (cropEntry)
                     if (GameObject* go = SpawnObject(map, cropEntry, garden.phase, tmpl.x, tmpl.y, tmpl.z, tmpl.o, true))
                     {
+                        // Fertilised crops grow bigger
+                        auto plot = garden.plots.find(plotId);
+                        if (IsGardenCrop(cropEntry) && plot != garden.plots.end() && plot->second.fertiliser)
+                            go->SetObjectScale(go->GetGOInfo()->size * (plot->second.fertiliser == FERTILISER_MULCH ? 1.3f : 1.15f));
                         spawn.crop = go->GetGUID();
                         spawn.cropEntry = cropEntry;
                         _objects[spawn.crop] = { garden.guildId, plotId };
@@ -872,6 +891,14 @@ namespace GuildGarden
 
         if (HasPermission(player, PERM_TEND))
         {
+            for (uint32 item : { ITEM_COMPOST, ITEM_MULCH_FIRST, ITEM_MULCH_FIRST + 1, ITEM_MULCH_FIRST + 2 })
+                if (uint32 count = player->GetItemCount(item))
+                    if (CountFertilisable(garden, bed, item, now))
+                        if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item))
+                            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+                                Acore::StringFormat("Fertilise this bed: {} ({} in your bags)", proto->Name1, count),
+                                plotId, ACTION_FERTILISE_BASE + (item - ITEM_COMPOST));
+
             if (CountNeedWater(garden, bed, now))
                 AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Water this bed", plotId, ACTION_WATER_BED);
             if (CountNeedWater(garden, 0, now))
@@ -911,7 +938,14 @@ namespace GuildGarden
             return true;
         }
 
-        if (action == ACTION_WATER_BED || action == ACTION_WATER_GARDEN)
+        if (action >= ACTION_FERTILISE_BASE && action < ACTION_FERTILISE_BASE + 4)
+        {
+            _pendingFertilise[player->GetGUID()] = { bed, ITEM_COMPOST + (action - ACTION_FERTILISE_BASE) };
+            player->CastSpell(player, SPELL_FERTILISE, false);
+            return true;
+        }
+
+                if (action == ACTION_WATER_BED || action == ACTION_WATER_GARDEN)
         {
             _pendingBed[player->GetGUID()] = action == ACTION_WATER_BED ? bed : 0;
             player->CastSpell(player, action == ACTION_WATER_BED ? SPELL_WATER_BED : SPELL_WATER_GARDEN, false);
@@ -1066,6 +1100,8 @@ namespace GuildGarden
         uint32 percent = uint32(std::floor(state.progress * 100.0 / total));
 
         std::string text = Acore::StringFormat("{}: {}% grown ({}).", herb->name, std::min<uint32>(percent, 100), STAGE_NAMES[stage]);
+        if (state.fertiliser)
+            text += state.fertiliser == FERTILISER_MULCH ? " Mulched." : " Composted.";
 
         if (stage != STAGE_MATURE)
         {
@@ -1125,8 +1161,10 @@ namespace GuildGarden
             return true;
         }
 
-        auto herb = _herbByMature.find(go->GetEntry());
-        if (herb != _herbByMature.end() && !HasExpansion(player, _herbs[herb->second].expansion))
+        Garden* garden = GetGarden(obj->second.first);
+        auto plot = garden ? garden->plots.find(obj->second.second) : decltype(garden->plots.end()){};
+        Herb const* herb = garden && plot != garden->plots.end() ? GetHerbBySeed(plot->second.seed) : nullptr;
+        if (herb && !HasExpansion(player, herb->expansion))
         {
             Tell(player, "You don't know how to tend this plant yet.");
             return true;
@@ -1149,7 +1187,7 @@ namespace GuildGarden
 
         std::lock_guard<std::recursive_mutex> guard(_lock);
 
-        auto mature = _herbByMature.find(go->GetEntry());
+        bool crop = IsGardenCrop(go->GetEntry());
 
         if (state == GO_ACTIVATED)
         {
@@ -1164,13 +1202,63 @@ namespace GuildGarden
                 return;
             _lootGenerated[go->GetGUID()] = generated;
 
-            if (mature != _herbByMature.end())
+            if (crop)
             {
-                Herb const& herb = _herbs[mature->second];
-                if (roll_chance_f(_seedChanceHarvest))
-                    go->loot.AddItem(LootStoreItem(herb.seed, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1));
+                auto obj = _objects.find(go->GetGUID());
+                Garden* garden = obj != _objects.end() ? GetGarden(obj->second.first) : nullptr;
+                auto plot = garden ? garden->plots.find(obj->second.second) : decltype(garden->plots.end()){};
+                if (!garden || plot == garden->plots.end())
+                    return;
+
+                PlotState const& ps = plot->second;
+                Herb const* herb = GetHerbBySeed(ps.seed);
+                if (!herb)
+                    return;
+
+                auto add = [go](uint32 item, uint8 min, uint8 max)
+                {
+                    go->loot.AddItem(LootStoreItem(item, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, min, max));
+                };
+
+                // A Lotus still gives the crop's own herbs
+                if (ps.mutation == MUTATION_LOTUS)
+                    add(herb->herb, 2, 4);
+
+                // Fertiliser: Compost +50% yield, Mulch +100%
+                if (ps.fertiliser == FERTILISER_COMPOST)
+                    add(herb->herb, 1, 2);
+                else if (ps.fertiliser == FERTILISER_MULCH)
+                    add(herb->herb, 2, 4);
+
+                float seedChance = ps.fertiliser == FERTILISER_MULCH ? _seedChanceMulch : ps.fertiliser == FERTILISER_COMPOST ? _seedChanceCompost : _seedChanceHarvest;
+                if (roll_chance_f(seedChance))
+                    add(herb->seed, 1, 1);
                 if (roll_chance_f(_sapChance))
-                    go->loot.AddItem(LootStoreItem(ITEM_GARDEN_SAP, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1));
+                    add(ITEM_GARDEN_SAP, 1, 1);
+
+                // A very rare pet the harvester doesn't know yet, by the kind of bed
+                if (_petOneIn && urand(1, _petOneIn) == 1)
+                {
+                    static std::array<std::pair<uint32, uint32>, 5> const normalPets = { { { 33154, 42609 }, { 44810, 61773 }, { 44794, 61725 }, { 44965, 62491 }, { 44984, 62562 } } };
+                    static std::array<std::pair<uint32, uint32>, 2> const pondPets = { { { 11026, 10704 }, { 11027, 10703 } } };
+                    static std::array<std::pair<uint32, uint32>, 2> const shadedPets = { { { 29960, 36034 }, { 34478, 45082 } } };
+
+                    std::vector<uint32> pets;
+                    auto collect = [&](auto const& list)
+                    {
+                        for (auto const& [item, spell] : list)
+                            if (!player->HasSpell(spell) && !player->HasItemCount(item, 1, true))
+                                pets.push_back(item);
+                    };
+                    switch (GetBedType(_plotTemplates[obj->second.second].bed))
+                    {
+                        case BED_POND:   collect(pondPets); break;
+                        case BED_SHADED: collect(shadedPets); break;
+                        default:         collect(normalPets); break;
+                    }
+                    if (!pets.empty())
+                        add(pets[urand(0, pets.size() - 1)], 1, 1);
+                }
                 return;
             }
 
@@ -1192,7 +1280,7 @@ namespace GuildGarden
 
         // Fully looted: a garden crop is harvested
         _lootGenerated.erase(go->GetGUID());
-        if (mature == _herbByMature.end())
+        if (!crop)
             return;
 
         auto obj = _objects.find(go->GetGUID());
@@ -1313,6 +1401,7 @@ namespace GuildGarden
 
             // Watered until the plant reaches its next stage
             state.waterUntil = now + uint32(std::ceil((NextStageAt(state) - state.progress) / _waterSpeed)) + 1;
+            state.waterings = std::min<uint8>(state.waterings + 1, 3);
             SavePlot(garden->guildId, plotId, state);
 
             // Splash on the dry mound (one the client already knows), then it turns wet
@@ -1458,6 +1547,149 @@ namespace GuildGarden
             garden.dirty = true;
         }
         return true;
+    }
+
+    // ---------------------------------------------------------------------
+    // Fertiliser and mutations
+    // ---------------------------------------------------------------------
+
+    bool Manager::IsGardenCrop(uint32 entry) const
+    {
+        return _herbByMature.count(entry) || (entry >= GO_LOTUS_FIRST && entry < GO_LOTUS_FIRST + 3);
+    }
+
+    uint32 Manager::FertiliserFits(uint32 item, Herb const& herb) const
+    {
+        if (item == ITEM_COMPOST)
+            return FERTILISER_COMPOST;
+        // A Mulch's tier must match or exceed the crop's expansion
+        if (item >= ITEM_MULCH_FIRST && item < ITEM_MULCH_FIRST + 3 && item - ITEM_MULCH_FIRST >= herb.expansion)
+            return FERTILISER_MULCH;
+        return 0;
+    }
+
+    uint32 Manager::CountFertilisable(Garden& garden, uint8 bed, uint32 item, uint32 now)
+    {
+        uint32 count = 0;
+        for (auto& [plotId, state] : garden.plots)
+        {
+            auto tmpl = _plotTemplates.find(plotId);
+            if (tmpl == _plotTemplates.end() || tmpl->second.bed != bed || state.fertiliser)
+                continue;
+
+            Herb const* herb = GetHerbBySeed(state.seed);
+            Advance(state, now);
+            Stage stage = GetStage(state);
+            if (herb && (stage == STAGE_SPROUT || stage == STAGE_YOUNG) && FertiliserFits(item, *herb))
+                ++count;
+        }
+        return count;
+    }
+
+    bool Manager::CanFertilise(Player* player)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto pending = _pendingFertilise.find(player->GetGUID());
+        if (pending == _pendingFertilise.end())
+            return false;
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+        {
+            Tell(player, "You can only fertilise your guild's garden, at your guild house.");
+            return false;
+        }
+
+        if (!HasPermission(player, PERM_TEND))
+        {
+            Tell(player, "Your guild rank can't tend the garden.");
+            return false;
+        }
+
+        if (!player->HasItemCount(pending->second.second, 1))
+        {
+            Tell(player, "You have none of that fertiliser left.");
+            return false;
+        }
+
+        if (!CountFertilisable(*garden, uint8(pending->second.first), pending->second.second, GameTime::GetGameTime().count()))
+        {
+            Tell(player, "Nothing in this bed can take that fertiliser.");
+            return false;
+        }
+        return true;
+    }
+
+    void Manager::Fertilise(Player* player)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        auto pending = _pendingFertilise.find(player->GetGUID());
+        if (pending == _pendingFertilise.end())
+            return;
+
+        uint8 bed = uint8(pending->second.first);
+        uint32 item = pending->second.second;
+        _pendingFertilise.erase(pending);
+
+        Garden* garden = nullptr;
+        if (!IsInGarden(player, garden))
+            return;
+
+        uint32 now = GameTime::GetGameTime().count();
+        uint32 done = 0;
+        for (auto& [plotId, state] : garden->plots)
+        {
+            auto tmpl = _plotTemplates.find(plotId);
+            if (tmpl == _plotTemplates.end() || tmpl->second.bed != bed || state.fertiliser)
+                continue;
+
+            Herb const* herb = GetHerbBySeed(state.seed);
+            Advance(state, now);
+            Stage stage = GetStage(state);
+            uint32 type = herb && (stage == STAGE_SPROUT || stage == STAGE_YOUNG) ? FertiliserFits(item, *herb) : 0;
+            if (!type || !player->HasItemCount(item, 1))
+                continue;
+
+            player->DestroyItemCount(item, 1, true);
+            state.fertiliser = uint8(type);
+            SavePlot(garden->guildId, plotId, state);
+            ++done;
+        }
+
+        if (done)
+            Tell(player, Acore::StringFormat("You fertilise {} plot{}.", done, done > 1 ? "s" : ""));
+    }
+
+    void Manager::RollMutation(Garden& garden, uint32 plotId, PlotState& state, Map* map)
+    {
+        Herb const* herb = GetHerbBySeed(state.seed);
+
+        // Only top classic, Outland and Northrend crops can mutate
+        float chance = 0.0f;
+        if (herb && herb->tier >= 4)
+            chance = _lotusBase + (state.fertiliser == FERTILISER_MULCH ? _lotusMulch : 0.0f) + state.waterings * _lotusPerWatering;
+
+        state.mutation = chance > 0.0f && roll_chance_f(chance) ? MUTATION_LOTUS : MUTATION_NONE;
+        SavePlot(garden.guildId, plotId, state);
+
+        if (state.mutation != MUTATION_LOTUS)
+            return;
+
+        static char const* const lotusNames[3] = { "Black Lotus", "Fel Lotus", "Frost Lotus" };
+        std::string text = Acore::StringFormat("A {} has bloomed in the guild garden!", lotusNames[herb->tier - 4]);
+        if (Guild* guild = sGuildMgr->GetGuildById(garden.guildId))
+        {
+            WorldPacket data;
+            ChatHandler::BuildChatPacket(data, CHAT_MSG_SYSTEM, LANG_UNIVERSAL, nullptr, nullptr, text);
+            guild->BroadcastPacket(&data);
+        }
+
+        auto spawn = garden.spawns.find(plotId);
+        if (_lotusKit && spawn != garden.spawns.end())
+            if (GameObject* mound = map->GetGameObject(spawn->second.mound))
+                PlayKit(mound, _lotusKit);
     }
 
     // ---------------------------------------------------------------------

@@ -1,9 +1,9 @@
-# Guild Garden 0.2.1
+# Guild Garden 0.3.0
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.2.1-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.3.0-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -39,13 +39,23 @@ grown herbs, trading travel for time and tending without replacing open-world ga
   window, like Mining's Smelting) and the first recipe, Mageroyal. Each splice takes two seeds of one
   herb, one of the next and a Garden Sap, and makes two seeds one step up the chart. Outland and
   Northrend start with bridge recipes that also take a Mote of Life or Crystallized Life.
-- **Discovery**: every splice has a 20% chance to teach the next recipe on the chart and 8% for the
+- **Discovery**: every splice has a 15% chance to teach the next recipe on the chart and 5% for the
   one after; after 8 splices without a discovery the next one always finds one. Recipes from an
   expansion the player hasn't reached are never discovered or spliced.
 - **Garden Sap** comes from 25% of garden harvests. Carrying a **Grafting Knife** (Blacksmithing
   200, plans from the Botanist) gives it back 15% of the time.
 
-Still to come: fertilisers, sprinklers, Pruning Shears, Lotus mutations, rare pets and buying beds.
+- **Fertiliser**: Alchemists make Compost and three Mulches (recipes from the Botanist), four at a
+  time. "Fertilise this bed" feeds each seedling or young plant in the bed once. Compost gives half
+  again the harvest and a 55% chance of a seed back; Mulch twice the harvest and 75%. A Mulch must
+  match the crop's expansion or a later one. Fertilised crops grow bigger.
+- **Lotus mutations**: a top classic crop can mature as a Black Lotus, an Outland crop as a Fel Lotus
+  and a Northrend crop as a Frost Lotus: 1.5%, plus 3% with Mulch and 0.5% per watering. The guild is
+  told when one blooms, and it gives the Lotus as well as the crop's herbs.
+- **Rare pets**: one harvest in 3000 gives a companion pet the harvester doesn't have yet, which one
+  depending on the bed.
+
+Still to come: sprinklers, Pruning Shears and buying beds.
 
 ## Requirements
 
@@ -91,4 +101,5 @@ patches. Packing needs [StormLib](https://github.com/ladislav-zezula/StormLib); 
 ## Configuration
 
 See `conf/mod_guild_garden.conf.dist`: grow times per tier, watering time and speed, Watering Can
-charges, seed chances, guild ranks and progression stages.
+charges, seed chances, guild ranks (Officers and up by default), progression stages, Lotus chances
+and the rare pet chance.

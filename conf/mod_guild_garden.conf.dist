@@ -54,6 +54,17 @@ GuildGarden.SeedChance.World = 10
 GuildGarden.SeedChance.Harvest = 35
 
 #
+#    GuildGarden.SeedChance.Compost
+#    GuildGarden.SeedChance.Mulch
+#        Description: Percent chance that harvesting a crop fertilised with Compost, or with any
+#                     Mulch, gives a seed back (in place of GuildGarden.SeedChance.Harvest).
+#        Default:     55, 75
+#
+
+GuildGarden.SeedChance.Compost = 55
+GuildGarden.SeedChance.Mulch = 75
+
+#
 #    GuildGarden.Rank.Plant
 #    GuildGarden.Rank.Tend
 #    GuildGarden.Rank.Harvest
@@ -69,12 +80,12 @@ GuildGarden.SeedChance.Harvest = 35
 #                         5-9 - any ranks a guild adds below Initiate
 #                     A player may act at this rank or any rank above it. For example, 3 lets
 #                     Members, Veterans, Officers and the Guild Master plant; 9 lets everyone.
-#        Default:     9 (everyone)
+#        Default:     1 (Officers and the Guild Master)
 #
 
-GuildGarden.Rank.Plant = 9
-GuildGarden.Rank.Tend = 9
-GuildGarden.Rank.Harvest = 9
+GuildGarden.Rank.Plant = 1
+GuildGarden.Rank.Tend = 1
+GuildGarden.Rank.Harvest = 1
 
 #
 #    GuildGarden.Progression.TBC
@@ -99,10 +110,10 @@ GuildGarden.UpdateSeconds = 30
 #    GuildGarden.SeedlingDelayMs
 #        Description: Milliseconds between planting (the mound's sprouting animation) and the
 #                     seedling appearing.
-#        Default:     4000
+#        Default:     6000
 #
 
-GuildGarden.SeedlingDelayMs = 4000
+GuildGarden.SeedlingDelayMs = 6000
 
 #
 #    GuildGarden.WaterSplashKit
@@ -132,7 +143,7 @@ GuildGarden.SapChance = 25
 #        Description: Percent chance that a splice teaches the next recipe on the chart (one step
 #                     up from the seed just made), and the one after it. Recipes the player knows,
 #                     or whose expansion they haven't reached, are skipped.
-#        Default:     20, 8
+#        Default:     15, 5
 #
 #    GuildGarden.Discovery.Guarantee
 #        Description: After this many splices in a row without a discovery, the next one with a
@@ -140,8 +151,8 @@ GuildGarden.SapChance = 25
 #        Default:     8
 #
 
-GuildGarden.Discovery.Next = 20
-GuildGarden.Discovery.After = 8
+GuildGarden.Discovery.Next = 15
+GuildGarden.Discovery.After = 5
 GuildGarden.Discovery.Guarantee = 8
 
 #
@@ -152,3 +163,35 @@ GuildGarden.Discovery.Guarantee = 8
 #
 
 GuildGarden.GraftingKnifeChance = 15
+
+#
+#    GuildGarden.Lotus.Chance
+#    GuildGarden.Lotus.MulchBonus
+#    GuildGarden.Lotus.WateringBonus
+#        Description: Percent chance that a top classic crop matures as a Black Lotus, an Outland
+#                     crop as a Fel Lotus, and a Northrend crop as a Frost Lotus. Mulch adds
+#                     MulchBonus, and each watering of the crop adds WateringBonus (up to 3
+#                     waterings). The guild is told when one blooms.
+#        Default:     1.5, 3, 0.5 (1.5% to 6%)
+#
+#    GuildGarden.Lotus.SparkleKit
+#        Description: Visual kit played at a plot when a Lotus blooms there (0 for none). Try
+#                     others at the nearest plot with .garden visual <kit>.
+#        Default:     70 (a golden blessing)
+#
+
+GuildGarden.Lotus.Chance = 1.5
+GuildGarden.Lotus.MulchBonus = 3
+GuildGarden.Lotus.WateringBonus = 0.5
+GuildGarden.Lotus.SparkleKit = 70
+
+#
+#    GuildGarden.PetOneIn
+#        Description: A harvest has a 1 in this chance to give a companion pet the harvester doesn't
+#                     have yet: normal beds a Sinister Squashling, Turkey Cage, Spring Rabbit's
+#                     Foot, Teldrassil Sproutling or Ammen Vale Lashling; pond beds a Tree Frog or
+#                     Wood Frog Box; shaded beds a Captured Firefly or Tiny Sporebat (0 for none).
+#        Default:     3000
+#
+
+GuildGarden.PetOneIn = 3000

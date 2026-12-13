@@ -136,6 +136,29 @@ SPELL_CRAFT_KNIFE = 952010
 KNIFE_TEMPLATE = 2667          # Runed Copper Breastplate: a Blacksmithing craft at an anvil
 SKILL_BLACKSMITHING = 164
 
+# Fertiliser: item, name, craft spell, Alchemy rank, reagents (4 made per craft)
+SKILL_ALCHEMY = 171
+FERTILISERS = [
+    (952003, 'Compost', 952011, 60, [(3820, 2), (2447, 2), (ITEM_SAP, 1), (159, 1)],
+     'Fertilises a young garden crop: half again the harvest, and a better chance of a seed back.'),
+    (952004, 'Mulch', 952012, 225, [(8845, 2), (ITEM_SAP, 1), (11176, 2), (3372, 1)],
+     'Fertilises a young classic garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.'),
+    (952005, 'Outland Mulch', 952013, 300, [(22790, 2), (ITEM_SAP, 1), (22445, 1), (MOTE_OF_LIFE, 1), (18256, 1)],
+     'Fertilises a young classic or Outland garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.'),
+    (952006, 'Northrend Mulch', 952014, 375, [(22790, 2), (ITEM_SAP, 1), (34054, 1), (CRYSTALLIZED_LIFE, 1), (18256, 1)],
+     'Fertilises any young garden crop: twice the harvest, the best chance of a seed back, and a better chance of a Lotus.'),
+]
+FERTILISER_DISPLAY = 6371      # Dried Seeds: a pouch of dried matter
+FERTILISER_TEMPLATE = 2330
+
+# Lotus mutations: object entry, name, display, lock, loot item
+GO_LOTUS_FIRST = 952290
+LOTUSES = [
+    (952290, 'Black Lotus', 4636, 1124, 13468),
+    (952291, 'Fel Lotus', 4636, 1124, 22794),
+    (952292, 'Frost Lotus', 8088, 1792, 36908),
+]
+
 # Recipe items the Botanist sells, at the end of his list: item, name, teaches, skill, rank, price,
 # spell needed first
 RECIPE_DISPLAY = 15274
@@ -147,6 +170,10 @@ RECIPES = [
      'Teaches you how to splice Mageroyal Seeds.'),
     (952052, 'Plans: Grafting Knife', SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 20000, 0,
      'Teaches you how to make a Grafting Knife.'),
+    (952053, 'Recipe: Compost', 952011, SKILL_ALCHEMY, 60, 2500, 0, 'Teaches you how to make Compost.'),
+    (952054, 'Recipe: Mulch', 952012, SKILL_ALCHEMY, 225, 20000, 0, 'Teaches you how to make Mulch.'),
+    (952055, 'Recipe: Outland Mulch', 952013, SKILL_ALCHEMY, 300, 40000, 0, 'Teaches you how to make Outland Mulch.'),
+    (952056, 'Recipe: Northrend Mulch', 952014, SKILL_ALCHEMY, 375, 60000, 0, 'Teaches you how to make Northrend Mulch.'),
 ]
 
 SEED_FIRST = 952100      # item entries
@@ -156,7 +183,7 @@ GROWING_FIRST = 952300   # gameobject entries
 ITEM_CAN = 952000
 NPC_BOTANIST = 952000
 GO_MOUND_DRY, GO_MOUND_WET, GO_SPROUT, GO_BARREL = 952000, 952001, 952002, 952003
-SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL, SPELL_PLANT = 952002, 952003, 952004, 952005
+SPELL_WATER_BED, SPELL_WATER_GARDEN, SPELL_REFILL, SPELL_PLANT, SPELL_FERTILISE = 952002, 952003, 952004, 952005, 952006
 
 SEED_DISPLAY = 7287      # the acorn every seed in the game uses (Maple Seed)
 CAN_DISPLAY = 22198      # Water Bucket
@@ -174,6 +201,7 @@ SPELLS = [
     (SPELL_WATER_GARDEN, 'Water Guild Garden', 'Water every plot in your guild garden that needs it.', 6, VISUAL_WATER, 2820),  # 5 s
     (SPELL_REFILL, 'Refill Watering Can', 'Refill your Guild Watering Can.', 16, 12483, 2820),        # 1.5 s
     (SPELL_PLANT, 'Plant Seeds', 'Plant seeds in one bed of your guild garden.', 20, VISUAL_WATER, 2820),  # 2.5 s, kneels
+    (SPELL_FERTILISE, 'Fertilise Garden Bed', 'Fertilise one bed of your guild garden.', 20, VISUAL_WATER, 2820),  # 2.5 s, kneels
 ]
 
 
@@ -336,6 +364,24 @@ def spell_rows(spell):
         spell.set(r, 136, spell.add_str('Splice: ' + result))
         rows.append(r)
 
+    template = spell.find(FERTILISER_TEMPLATE)
+    for item_id, name, sid, _rank, reagents, _desc in FERTILISERS:
+        r = bytearray(template)
+        for i in range(136, 204):
+            if i not in (152, 169, 186, 203):
+                spell.set(r, i, 0)
+        spell.set(r, 0, sid)
+        for i in range(8):
+            spell.set(r, 52 + i, 0)
+            spell.set(r, 60 + i, 0)
+        for i, (rid, count) in enumerate(reagents):
+            spell.set(r, 52 + i, rid)
+            spell.set(r, 60 + i, count)
+        spell.set(r, 107, item_id)
+        spell.set(r, 80, 3)             # makes 4
+        spell.set(r, 136, spell.add_str(name))
+        rows.append(r)
+
     r = bytearray(spell.find(KNIFE_TEMPLATE))
     for i in range(136, 204):
         if i not in (152, 169, 186, 203):
@@ -378,6 +424,8 @@ def ability_rows(sla):
     for result, _a, _b, _extra, skill in SPLICES:
         rows.append(row(SPLICE_FIRST + index[result], SKILL_HERBALISM, skill))
     rows.append(row(SPELL_CRAFT_KNIFE, SKILL_BLACKSMITHING, 200, 215, 235))
+    for _item, _name, sid, rank, _reagents, _desc in FERTILISERS:
+        rows.append(row(sid, SKILL_ALCHEMY, rank, rank + 15, rank + 35))
     return rows
 
 
@@ -396,6 +444,7 @@ def item_rows(item):
         item.set(r, 5, SEED_DISPLAY)
         rows.append(r)
     for item_id, cls, sub, mat, display in [(ITEM_SAP, 7, 11, -1, SAP_DISPLAY), (ITEM_KNIFE, 15, 4, 1, KNIFE_DISPLAY)] + \
+            [(f[0], 7, 11, -1, FERTILISER_DISPLAY) for f in FERTILISERS] + \
             [(rec[0], 9, 0, -1, RECIPE_DISPLAY) for rec in RECIPES]:
         r = bytearray(item.rs)
         for i, v in enumerate([item_id, cls, sub, -1, mat, display, 0, 0]):
@@ -514,12 +563,15 @@ def write_sql(spell, rows, path):
         objs.append((GROWING_FIRST + n, 10, h[6], h[0], round(h[7] * GROWING_SCALE, 3), 0, 0, 0, 0, 0, 0, 'go_guild_garden_plot'))
         # A herb node: the herb's own lock (skill and skill-ups), the garden's loot, used up when looted
         objs.append((MATURE_FIRST + n, 3, h[6], h[0], h[7], h[8], MATURE_FIRST + n, 0, 1, 1, 1, 'go_guild_garden_crop'))
+    for entry, name, display, lock, _item in LOTUSES:
+        objs.append((entry, 3, display, name, 1.0, lock, entry, 0, 1, 1, 1, 'go_guild_garden_crop'))
     objs.sort()
     w(',\n'.join('(%d, %d, %d, %s, %s, %d, %d, %d, %d, %d, %d, %s)' % (o[0], o[1], o[2], q(o[3]), o[4], o[5], o[6], o[7], o[8], o[9], o[10], q(o[11])) for o in objs) + ';')
     w('')
     w('DELETE FROM `gameobject_loot_template` WHERE `Entry` BETWEEN 952200 AND 952299;')
     w('INSERT INTO `gameobject_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES')
-    w(',\n'.join('(%d, %d, 0, 100, 0, 1, 0, 2, 4, %s)' % (MATURE_FIRST + n, h[1], q('Guild garden: ' + h[0])) for n, h in enumerate(HERBS)) + ';')
+    w(',\n'.join(['(%d, %d, 0, 100, 0, 1, 0, 2, 4, %s)' % (MATURE_FIRST + n, h[1], q('Guild garden: ' + h[0])) for n, h in enumerate(HERBS)]
+                  + ['(%d, %d, 0, 100, 0, 1, 0, 1, 1, %s)' % (entry, item, q('Guild garden: ' + name)) for entry, name, _d, _l, item in LOTUSES]) + ';')
     w('')
 
     # Items
@@ -534,6 +586,8 @@ def write_sql(spell, rows, path):
                  q('Drips from a freshly harvested garden crop. Used in splicing and fertiliser.')))
     items.append('(%d, 15, 4, %s, %d, 2, 1, 0, 500, 40, 0, 1, 0, 0, 0, 0, %s, 1)' % (ITEM_KNIFE, q('Grafting Knife'), KNIFE_DISPLAY,
                  q('Carried while splicing: a 15% chance to keep the Garden Sap.')))
+    for item_id, name, _sid, _rank, _reagents, desc in FERTILISERS:
+        items.append('(%d, 7, 11, %s, %d, 1, 1, 0, 25, 20, 0, 20, 0, 0, 0, 0, %s, -1)' % (item_id, q(name), FERTILISER_DISPLAY, q(desc)))
     w(',\n'.join(items) + ';')
     # Recipes are used up once learned (charges -1), like the game's own
     w('INSERT INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `BuyCount`, `BuyPrice`, `SellPrice`, `ItemLevel`, `stackable`, `bonding`, `RequiredSkill`, `RequiredSkillRank`, `requiredspell`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`, `spellcooldown_1`, `spellid_2`, `spelltrigger_2`, `spellcooldown_2`, `description`, `Material`) VALUES')
@@ -543,6 +597,7 @@ def write_sql(spell, rows, path):
     w('INSERT INTO `item_dbc` (`ID`, `ClassID`, `SubclassID`, `Sound_Override_Subclassid`, `Material`, `DisplayInfoID`, `InventoryType`, `SheatheType`) VALUES')
     w(',\n'.join(['(%d, 0, 8, -1, 1, %d, 0, 0)' % (ITEM_CAN, CAN_DISPLAY)] + ['(%d, 7, 11, -1, 2, %d, 0, 0)' % (SEED_FIRST + n, SEED_DISPLAY) for n, h in enumerate(HERBS)]
                   + ['(%d, 7, 11, -1, -1, %d, 0, 0)' % (ITEM_SAP, SAP_DISPLAY), '(%d, 15, 4, -1, 1, %d, 0, 0)' % (ITEM_KNIFE, KNIFE_DISPLAY)]
+                  + ['(%d, 7, 11, -1, -1, %d, 0, 0)' % (f[0], FERTILISER_DISPLAY) for f in FERTILISERS]
                   + ['(%d, 9, 0, -1, -1, %d, 0, 0)' % (rec[0], RECIPE_DISPLAY) for rec in RECIPES]) + ';')
     w('')
 
@@ -577,7 +632,8 @@ def write_sql(spell, rows, path):
     w('DELETE FROM `spell_script_names` WHERE `spell_id` BETWEEN 952000 AND 952299;')
     w('INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES')
     names = [(SPELL_WATER_BED, 'spell_guild_garden_water'), (SPELL_WATER_GARDEN, 'spell_guild_garden_water'),
-             (SPELL_REFILL, 'spell_guild_garden_refill'), (SPELL_PLANT, 'spell_guild_garden_plant')]
+             (SPELL_REFILL, 'spell_guild_garden_refill'), (SPELL_PLANT, 'spell_guild_garden_plant'),
+             (SPELL_FERTILISE, 'spell_guild_garden_fertilise')]
     index = {h[0]: n for n, h in enumerate(HERBS)}
     names += [(SPLICE_FIRST + index[sp[0]], 'spell_guild_garden_splice') for sp in SPLICES]
     w(',\n'.join("(%d, '%s')" % n for n in names) + ';')

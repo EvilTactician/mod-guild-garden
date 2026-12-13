@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS `guild_garden_plot` (
   `progress` double NOT NULL DEFAULT 0 COMMENT 'growth seconds so far',
   `updated_at` int unsigned NOT NULL DEFAULT 0 COMMENT 'unix time progress was worked out at',
   `water_until` int unsigned NOT NULL DEFAULT 0 COMMENT 'unix time the water runs out',
+  `fertiliser` tinyint unsigned NOT NULL DEFAULT 0 COMMENT '0 none, 1 Compost, 2 Mulch',
+  `waterings` tinyint unsigned NOT NULL DEFAULT 0 COMMENT 'times watered, up to 3, for the Lotus chance',
+  `mutation` tinyint unsigned NOT NULL DEFAULT 0 COMMENT '0 not rolled yet, 1 none, 2 Lotus',
   PRIMARY KEY (`guild`, `plot`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
