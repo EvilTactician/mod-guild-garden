@@ -142,7 +142,9 @@ INSERT IGNORE INTO `guild_garden_decor` (`id`, `entry`, `x`, `y`, `z`, `o`) VALU
 (2, 180651, 16267.125, 16301.610, 14.825, 6.217),
 (3, 161752, 16267.328, 16302.478, 14.726, 6.217),
 (4, 24538, 16271.544, 16328.334, 13.471, 4.890),
-(5, 180768, 16270.579, 16328.768, 13.394, 6.217);
+(5, 180768, 16270.579, 16328.768, 13.394, 6.217),
+(6, 179977, 16190.355, 16229.895, 0.342, 3.917),
+(7, 179977, 16267.496, 16299.043, 14.995, 2.925);
 
 DELETE FROM `gameobject_template` WHERE `entry` BETWEEN 952000 AND 952399;
 INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `Data0`, `Data1`, `Data2`, `Data3`, `Data4`, `Data5`, `ScriptName`) VALUES

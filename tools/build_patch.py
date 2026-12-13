@@ -266,6 +266,8 @@ DECOR = [
     (161752, 16267.328, 16302.478, 14.726, PLOT_ORIENTATION),   # Tool Bucket
     (24538, 16271.544, 16328.334, 13.471, 4.890),  # Wooden Bench, behind the Botanist
     (180768, 16270.579, 16328.768, 13.394, PLOT_ORIENTATION),   # Lantern
+    (179977, 16190.355, 16229.895, 0.342, 3.917),   # Lantern, by the pond bed
+    (179977, 16267.496, 16299.043, 14.995, 2.925),  # Lantern
 ]
 BARREL = (16269.55, 16324.90, 13.81, 4.943)
 PLOT_SPACING = 3.0
