@@ -4,7 +4,7 @@
 #include "Define.h"
 #include <vector>
 
-// For other modules (mod-retail-professions). Include it with __has_include("GuildGardenApi.h")
+// For other modules (mod-retail-professions, mod-ah-bot-plus). Include it with __has_include("GuildGardenApi.h")
 // so they still build without the guild garden.
 namespace GuildGardenApi
 {
@@ -31,6 +31,18 @@ namespace GuildGardenApi
     uint32 GraftingKnife();
     uint32 GardenSap();
     float SapSaveChance();
+
+    // Each seed and the herb it grows, for pricing a seed from its herb (mod-ah-bot-plus).
+    struct SeedHerb
+    {
+        uint32 seed;
+        uint32 herb;
+    };
+    std::vector<SeedHerb> Seeds();
+
+    // Items of the garden (seeds, Garden Sap, tools, fertilisers, sprinklers, recipes): an
+    // auction house bot leaves them for players to supply.
+    bool IsGardenItem(uint32 item);
 }
 
 #endif // MOD_GUILD_GARDEN_API_H

@@ -55,4 +55,23 @@ namespace GuildGardenApi
     {
         return sConfigMgr->GetOption<float>("GuildGarden.GraftingKnifeChance", 15.0f, false);
     }
+
+    std::vector<SeedHerb> Seeds()
+    {
+        std::vector<SeedHerb> out;
+        if (QueryResult result = WorldDatabase.Query("SELECT `seed`, `herb` FROM `guild_garden_herb`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                out.push_back({ fields[0].Get<uint32>(), fields[1].Get<uint32>() });
+            } while (result->NextRow());
+        }
+        return out;
+    }
+
+    bool IsGardenItem(uint32 item)
+    {
+        return item >= 952000 && item <= 952199;
+    }
 }
