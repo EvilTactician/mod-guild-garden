@@ -390,7 +390,8 @@ namespace GuildGarden
         float _lotusPerWatering = 0.5f;
         uint32 _lotusKit = 267;
         uint32 _fertiliseKit = 53;
-        uint32 _petOneIn = 3000;
+        uint32 _petOneIn = 2000;
+        uint32 _petOneInPondShaded = 400;
         uint32 _wetDelayMs = 500;
         bool _subtleMist = true;
         uint32 _bedCost[BED_LAST + 1] = { 0, 50, 100, 250, 500, 1000, 100, 250 }; // gold

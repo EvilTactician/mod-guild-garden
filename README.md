@@ -1,9 +1,9 @@
-# Guild Garden 1.0.0
+# Guild Garden 1.0.1
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-1.0.0-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-1.0.1-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -54,8 +54,9 @@ grown herbs, trading travel for time and tending without replacing open-world ga
 - **Lotus mutations**: a top classic crop can mature as a Black Lotus, an Outland crop as a Fel Lotus
   and a Northrend crop as a Frost Lotus: 1.5%, plus 3% with Mulch and 0.5% per watering. The guild is
   told when one blooms, and it gives the Lotus as well as the crop's herbs.
-- **Rare pets**: one harvest in 3000 gives a companion pet the harvester doesn't have yet, which one
-  depending on the bed.
+- **Rare pets**: a harvest can give a companion pet the harvester doesn't have yet, which one
+  depending on the bed: one plot in 2000 for normal beds, one in 400 for the pond and shaded beds,
+  which have only two plots each.
 
 - **Sprinklers**: Engineers make Bronze, Thorium, Fel Iron and Cobalt Sprinklers, which keep one bed
   watered for 1, 3, 5 or 7 days. "Install a sprinkler" puts one at a bed (a new one replaces a

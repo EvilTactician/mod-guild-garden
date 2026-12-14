@@ -214,14 +214,20 @@ GuildGarden.Lotus.Kit = 267
 
 #
 #    GuildGarden.PetOneIn
-#        Description: A harvest has a 1 in this chance to give a companion pet the harvester doesn't
-#                     have yet: normal beds a Sinister Squashling, Turkey Cage, Spring Rabbit's
-#                     Foot, Teldrassil Sproutling or Ammen Vale Lashling; pond beds a Tree Frog or
-#                     Wood Frog Box; shaded beds a Captured Firefly or Tiny Sporebat (0 for none).
-#        Default:     3000
+#        Description: Harvesting a plot of a normal bed has a 1 in this chance to give a companion
+#                     pet the harvester doesn't have yet: a Sinister Squashling, Turkey Cage, Spring
+#                     Rabbit's Foot, Teldrassil Sproutling or Ammen Vale Lashling (0 for none).
+#        Default:     2000
+#
+#    GuildGarden.PetOneIn.PondShaded
+#        Description: The same for the pond and shaded beds, which have two plots each, so their
+#                     chance is higher: pond beds a Tree Frog or Wood Frog Box, shaded beds a
+#                     Captured Firefly or Tiny Sporebat (0 for none).
+#        Default:     400
 #
 
-GuildGarden.PetOneIn = 3000
+GuildGarden.PetOneIn = 2000
+GuildGarden.PetOneIn.PondShaded = 400
 
 #
 #    GuildGarden.Sprinkler.SubtleMist
