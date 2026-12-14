@@ -5,10 +5,16 @@
 #include "GuildGarden.h"
 #include "Chat.h"
 #include "CommandScript.h"
+#include "Creature.h"
 #include "GameObject.h"
+#include "Guild.h"
+#include "GuildScript.h"
 #include "Map.h"
 #include "Player.h"
+#include "ScriptedGossip.h"
 #include "ScriptMgr.h"
+#include "Spell.h"
+#include "SpellMgr.h"
 #include "SpellScript.h"
 #include "SpellScriptLoader.h"
 
@@ -57,6 +63,17 @@ public:
     {
         if (newZone == GuildGarden::ZONE_ID)
             sGuildGarden->Visit(player);
+    }
+};
+
+class GuildGardenGuild : public GuildScript
+{
+public:
+    GuildGardenGuild() : GuildScript("GuildGardenGuild") { }
+
+    void OnDisband(Guild* guild) override
+    {
+        sGuildGarden->OnGuildDisband(guild->GetId());
     }
 };
 
@@ -193,6 +210,120 @@ class spell_guild_garden_plant : public SpellScript
     }
 };
 
+class spell_guild_garden_fertilise : public SpellScript
+{
+    PrepareSpellScript(spell_guild_garden_fertilise);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return SPELL_FAILED_DONT_REPORT;
+
+        return sGuildGarden->CanFertilise(player) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        if (Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr)
+            sGuildGarden->Fertilise(player);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_guild_garden_fertilise::CheckCast);
+        OnEffectHitTarget += SpellEffectFn(spell_guild_garden_fertilise::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+class spell_guild_garden_sprinkler : public SpellScript
+{
+    PrepareSpellScript(spell_guild_garden_sprinkler);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return SPELL_FAILED_DONT_REPORT;
+
+        return sGuildGarden->CanInstallSprinkler(player) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        if (Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr)
+            sGuildGarden->InstallSprinkler(player);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_guild_garden_sprinkler::CheckCast);
+        OnEffectHitTarget += SpellEffectFn(spell_guild_garden_sprinkler::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// The Guild Botanist: goods by progression stage, and buying beds
+class npc_guild_garden_botanist : public CreatureScript
+{
+public:
+    npc_guild_garden_botanist() : CreatureScript("npc_guild_garden_botanist") { }
+
+    bool OnGossipHello(Player* player, Creature* creature) override
+    {
+        return sGuildGarden->BotanistGossipHello(player, creature);
+    }
+
+    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action) override
+    {
+        return sGuildGarden->BotanistGossipSelect(player, creature, action);
+    }
+};
+
+// Outland and Northrend garden recipes can't be learned before their stage (mod-individual-progression)
+class item_guild_garden_recipe : public ItemScript
+{
+public:
+    item_guild_garden_recipe() : ItemScript("item_guild_garden_recipe") { }
+
+    bool OnUse(Player* player, Item* item, SpellCastTargets const& /*targets*/) override
+    {
+        if (sGuildGarden->CanLearnRecipe(player, item->GetEntry()))
+            return false;
+
+        // Stop the learning animation the client has already started, and free the item
+        if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(item->GetTemplate()->Spells[0].SpellId))
+            Spell::SendCastResult(player, spellInfo, 0, SPELL_FAILED_DONT_REPORT);
+        return true;
+    }
+};
+
+// Every splicing recipe: progression gate, discovery and the Grafting Knife
+class spell_guild_garden_splice : public SpellScript
+{
+    PrepareSpellScript(spell_guild_garden_splice);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return SPELL_FAILED_DONT_REPORT;
+
+        return sGuildGarden->CanSplice(player, GetSpellInfo()->Id) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+
+    void HandleAfterCast()
+    {
+        if (Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr)
+            sGuildGarden->Spliced(player, GetSpellInfo()->Id);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_guild_garden_splice::CheckCast);
+        AfterCast += SpellCastFn(spell_guild_garden_splice::HandleAfterCast);
+    }
+};
+
 class guild_garden_commandscript : public CommandScript
 {
 public:
@@ -206,6 +337,11 @@ public:
             { "remove", HandleBedRemove, SEC_GAMEMASTER, Console::No },
         };
 
+        static ChatCommandTable sprinklerTable =
+        {
+            { "reload", HandleSprinklerReload, SEC_GAMEMASTER, Console::Yes },
+        };
+
         static ChatCommandTable gardenTable =
         {
             { "grow",  HandleGrow,  SEC_GAMEMASTER, Console::No },
@@ -215,6 +351,7 @@ public:
             { "bed",   bedTable },
             { "plot",  HandlePlot,  SEC_GAMEMASTER, Console::No },
             { "spawn", HandleSpawn, SEC_GAMEMASTER, Console::No },
+            { "sprinkler", sprinklerTable },
         };
 
         static ChatCommandTable commandTable =
@@ -280,7 +417,7 @@ public:
     {
         if (!sGuildGarden->SetBed(handler->GetPlayer(), bed, true))
         {
-            handler->SendErrorMessage("Beds 2 to 6 only, and your guild needs a guild house.");
+            handler->SendErrorMessage("Beds 1 to 7 only, and your guild needs a guild house.");
             return false;
         }
 
@@ -292,11 +429,18 @@ public:
     {
         if (!sGuildGarden->SetBed(handler->GetPlayer(), bed, false))
         {
-            handler->SendErrorMessage("Beds 2 to 6 only, and your guild needs a guild house.");
+            handler->SendErrorMessage("Beds 1 to 7 only, and your guild needs a guild house.");
             return false;
         }
 
         handler->PSendSysMessage("Bed {} removed from your guild's garden.", bed);
+        return true;
+    }
+
+    static bool HandleSprinklerReload(ChatHandler* handler)
+    {
+        sGuildGarden->ReloadSprinklers();
+        handler->SendSysMessage("Sprinkler parts reloaded from guild_garden_sprinkler_part; running sprinklers are rebuilt.");
         return true;
     }
 
@@ -336,6 +480,7 @@ void AddGuildGardenScripts()
     new GuildGardenWorld();
     new GuildGardenMap();
     new GuildGardenPlayer();
+    new GuildGardenGuild();
     new GuildGardenLoot();
     new go_guild_garden_plot();
     new go_guild_garden_crop();
@@ -343,5 +488,10 @@ void AddGuildGardenScripts()
     RegisterSpellScript(spell_guild_garden_water);
     RegisterSpellScript(spell_guild_garden_refill);
     RegisterSpellScript(spell_guild_garden_plant);
+    RegisterSpellScript(spell_guild_garden_splice);
+    RegisterSpellScript(spell_guild_garden_fertilise);
+    RegisterSpellScript(spell_guild_garden_sprinkler);
+    new npc_guild_garden_botanist();
+    new item_guild_garden_recipe();
     new guild_garden_commandscript();
 }

@@ -54,11 +54,23 @@ GuildGarden.SeedChance.World = 10
 GuildGarden.SeedChance.Harvest = 35
 
 #
+#    GuildGarden.SeedChance.Compost
+#    GuildGarden.SeedChance.Mulch
+#        Description: Percent chance that harvesting a crop fertilised with Compost, or with any
+#                     Mulch, gives a seed back (in place of GuildGarden.SeedChance.Harvest).
+#        Default:     55, 75
+#
+
+GuildGarden.SeedChance.Compost = 55
+GuildGarden.SeedChance.Mulch = 75
+
+#
 #    GuildGarden.Rank.Plant
 #    GuildGarden.Rank.Tend
 #    GuildGarden.Rank.Harvest
-#        Description: The lowest guild rank allowed to plant, to tend (water and fertilise), and
-#                     to harvest. Ranks are numbered by their place in the guild's rank list, from
+#    GuildGarden.Rank.Expand
+#        Description: The lowest guild rank allowed to plant, to tend (water, fertilise and install
+#                     sprinklers), to harvest, and to buy beds at the Guild Botanist. Ranks are numbered by their place in the guild's rank list, from
 #                     the top. A guild has 5 to 10 ranks; these are the default ones, which guilds
 #                     can rename:
 #                         0 - Guild Master
@@ -69,12 +81,30 @@ GuildGarden.SeedChance.Harvest = 35
 #                         5-9 - any ranks a guild adds below Initiate
 #                     A player may act at this rank or any rank above it. For example, 3 lets
 #                     Members, Veterans, Officers and the Guild Master plant; 9 lets everyone.
-#        Default:     9 (everyone)
+#        Default:     1 (Officers and the Guild Master) for Plant, Tend and Harvest;
+#                     0 (the Guild Master) for Expand
 #
 
-GuildGarden.Rank.Plant = 9
-GuildGarden.Rank.Tend = 9
-GuildGarden.Rank.Harvest = 9
+GuildGarden.Rank.Plant = 1
+GuildGarden.Rank.Tend = 1
+GuildGarden.Rank.Harvest = 1
+GuildGarden.Rank.Expand = 0
+
+#
+#    GuildGarden.BedCost.1 ... GuildGarden.BedCost.7
+#        Description: Gold the Guild Botanist charges for each bed. A guild house starts with no
+#                     beds. Beds 1-5 are bought in order; the pond bed (6) needs bed 2 and the
+#                     shaded bed (7) needs bed 3.
+#        Default:     50, 100, 250, 500, 1000, 100, 250
+#
+
+GuildGarden.BedCost.1 = 50
+GuildGarden.BedCost.2 = 100
+GuildGarden.BedCost.3 = 250
+GuildGarden.BedCost.4 = 500
+GuildGarden.BedCost.5 = 1000
+GuildGarden.BedCost.6 = 100
+GuildGarden.BedCost.7 = 250
 
 #
 #    GuildGarden.Progression.TBC
@@ -99,10 +129,10 @@ GuildGarden.UpdateSeconds = 30
 #    GuildGarden.SeedlingDelayMs
 #        Description: Milliseconds between planting (the mound's sprouting animation) and the
 #                     seedling appearing.
-#        Default:     4000
+#        Default:     6000
 #
 
-GuildGarden.SeedlingDelayMs = 4000
+GuildGarden.SeedlingDelayMs = 6000
 
 #
 #    GuildGarden.WaterSplashKit
@@ -117,3 +147,88 @@ GuildGarden.SeedlingDelayMs = 4000
 
 GuildGarden.WaterSplashKit = 136
 GuildGarden.WetMoundDelayMs = 500
+
+#
+#    GuildGarden.FertiliseKit
+#        Description: Visual kit played at each mound as it is fertilised (0 for none).
+#        Default:     53
+#
+
+GuildGarden.FertiliseKit = 53
+
+#
+#    GuildGarden.SapChance
+#        Description: Percent chance that harvesting a garden crop also gives a Garden Sap.
+#        Default:     25
+#
+
+GuildGarden.SapChance = 25
+
+#
+#    GuildGarden.Discovery.Next
+#    GuildGarden.Discovery.After
+#        Description: Percent chance that a splice teaches the next recipe on the chart (one step
+#                     up from the seed just made), and the one after it. Recipes the player knows,
+#                     or whose expansion they haven't reached, are skipped.
+#        Default:     15, 5
+#
+#    GuildGarden.Discovery.Guarantee
+#        Description: After this many splices in a row without a discovery, the next one with a
+#                     recipe left to find always teaches one (0 turns this off).
+#        Default:     8
+#
+
+GuildGarden.Discovery.Next = 15
+GuildGarden.Discovery.After = 5
+GuildGarden.Discovery.Guarantee = 8
+
+#
+#    GuildGarden.GraftingKnifeChance
+#        Description: Percent chance that carrying a Grafting Knife gives the Garden Sap back after
+#                     a splice.
+#        Default:     15
+#
+
+GuildGarden.GraftingKnifeChance = 15
+
+#
+#    GuildGarden.Lotus.Chance
+#    GuildGarden.Lotus.MulchBonus
+#    GuildGarden.Lotus.WateringBonus
+#        Description: Percent chance that a top classic crop matures as a Black Lotus, an Outland
+#                     crop as a Fel Lotus, and a Northrend crop as a Frost Lotus. Mulch adds
+#                     MulchBonus, and each watering of the crop adds WateringBonus (up to 3
+#                     waterings). The guild is told when one blooms.
+#        Default:     1.5, 3, 0.5 (1.5% to 6%)
+#
+#    GuildGarden.Lotus.Kit
+#        Description: Visual kit played at a plot when a Lotus blooms there (0 for none). Try
+#                     others at the nearest plot with .garden visual <kit>.
+#        Default:     267
+#
+
+GuildGarden.Lotus.Chance = 1.5
+GuildGarden.Lotus.MulchBonus = 3
+GuildGarden.Lotus.WateringBonus = 0.5
+GuildGarden.Lotus.Kit = 267
+
+#
+#    GuildGarden.PetOneIn
+#        Description: A harvest has a 1 in this chance to give a companion pet the harvester doesn't
+#                     have yet: normal beds a Sinister Squashling, Turkey Cage, Spring Rabbit's
+#                     Foot, Teldrassil Sproutling or Ammen Vale Lashling; pond beds a Tree Frog or
+#                     Wood Frog Box; shaded beds a Captured Firefly or Tiny Sporebat (0 for none).
+#        Default:     3000
+#
+
+GuildGarden.PetOneIn = 3000
+
+#
+#    GuildGarden.Sprinkler.SubtleMist
+#        Description: Sprinklers spray a softer mist (1) instead of the full one (0). Where each
+#                     part of a sprinkler sits is set in the world table guild_garden_sprinkler_part;
+#                     after changing it, .garden sprinkler reload.
+#        Default:     1
+#
+
+GuildGarden.Sprinkler.SubtleMist = 1
