@@ -657,8 +657,17 @@ namespace GuildGarden
         if (full)
             _timer = 0;
 
-        for (auto& [guildId, garden] : _gardens)
+        for (auto itr = _gardens.begin(); itr != _gardens.end();)
         {
+            Garden& garden = itr->second;
+            if (garden.disbanded)
+            {
+                Despawn(garden, map);
+                itr = _gardens.erase(itr);
+                continue;
+            }
+            ++itr;
+
             if (!garden.active && !garden.spawned)
                 continue;
 
@@ -676,6 +685,24 @@ namespace GuildGarden
                 garden.dirty = false; // Refresh may set it again
                 Refresh(garden, map);
             }
+        }
+    }
+
+    // A disbanded guild's garden goes with it, so a later guild that gets the same ID starts
+    // with none. Its objects are removed by the map update, on the map's own thread.
+    void Manager::OnGuildDisband(uint32 guildId)
+    {
+        std::lock_guard<std::recursive_mutex> guard(_lock);
+
+        CharacterDatabase.Execute("DELETE FROM `guild_garden_plot` WHERE `guild` = {}", guildId);
+        CharacterDatabase.Execute("DELETE FROM `guild_garden_bed` WHERE `guild` = {}", guildId);
+
+        auto itr = _gardens.find(guildId);
+        if (itr != _gardens.end())
+        {
+            itr->second.disbanded = true;
+            itr->second.active = false;
+            itr->second.visitors.clear();
         }
     }
 

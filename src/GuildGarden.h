@@ -213,6 +213,7 @@ namespace GuildGarden
         bool spawned = false;
         bool dirty = false;
         bool respawnExtras = false;
+        bool disbanded = false; // the guild is gone: despawned and dropped at the next map update
         std::set<uint8> beds;
         std::map<uint8, BedSprinkler> sprinklers;
         std::map<uint8, std::vector<ObjectGuid>> sprinklerParts;
@@ -282,6 +283,7 @@ namespace GuildGarden
         bool ResetBeds(Player* player, uint8 bed);
         bool PlayKitNearest(Player* player, uint32 kit);
         void ReloadSprinklers();
+        void OnGuildDisband(uint32 guildId);
 
     private:
         Manager() = default;

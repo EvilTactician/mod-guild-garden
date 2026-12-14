@@ -1,9 +1,9 @@
-# Guild Garden 0.4.12
+# Guild Garden 0.4.13
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.4.12-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-0.4.13-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -35,6 +35,8 @@ grown herbs, trading travel for time and tending without replacing open-world ga
   Herbalism skill to harvest the crop.
 - **Guild ranks**: the lowest rank allowed to plant, to water and to harvest is set in the `.conf`.
 - Crops belong to the guild, not to whoever planted them.
+- A guild that disbands loses its garden. Selling the guild house only puts it to sleep: it
+  comes back if the guild buys a house again.
 
 - **Splicing**: the Guild Botanist sells Botanist's Notes for Seed Splicing (a Herbalism recipe
   window, like Mining's Smelting) and the first recipe, Mageroyal. Each splice takes two seeds of one
@@ -75,6 +77,9 @@ grown herbs, trading travel for time and tending without replacing open-world ga
   installed, its Herbalism window lists the splicing recipes you haven't found yet and which
   recipes can discover them, and its Equipment tab has a Gardening card where the Watering Can,
   Pruning Shears and Grafting Knife count as if they were in your bags.
+- **AH bot**: with [wow-mod-ah-bot-plus](https://github.com/EvilTactician/wow-mod-ah-bot-plus)
+  installed, the bot prices a seed at a share of the herb it grows (20% by default, set in its
+  `.conf`) and never lists garden items itself, so the garden's goods come from players.
 
 ## Requirements
 

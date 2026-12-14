@@ -7,6 +7,8 @@
 #include "CommandScript.h"
 #include "Creature.h"
 #include "GameObject.h"
+#include "Guild.h"
+#include "GuildScript.h"
 #include "Map.h"
 #include "Player.h"
 #include "ScriptedGossip.h"
@@ -61,6 +63,17 @@ public:
     {
         if (newZone == GuildGarden::ZONE_ID)
             sGuildGarden->Visit(player);
+    }
+};
+
+class GuildGardenGuild : public GuildScript
+{
+public:
+    GuildGardenGuild() : GuildScript("GuildGardenGuild") { }
+
+    void OnDisband(Guild* guild) override
+    {
+        sGuildGarden->OnGuildDisband(guild->GetId());
     }
 };
 
@@ -467,6 +480,7 @@ void AddGuildGardenScripts()
     new GuildGardenWorld();
     new GuildGardenMap();
     new GuildGardenPlayer();
+    new GuildGardenGuild();
     new GuildGardenLoot();
     new go_guild_garden_plot();
     new go_guild_garden_crop();
