@@ -218,7 +218,8 @@ namespace GuildGarden
         _lotusMulch = sConfigMgr->GetOption<float>("GuildGarden.Lotus.MulchBonus", 3.0f);
         _lotusPerWatering = sConfigMgr->GetOption<float>("GuildGarden.Lotus.WateringBonus", 0.5f);
         _lotusKit = sConfigMgr->GetOption<uint32>("GuildGarden.Lotus.Kit", 267);
-        _petOneIn = sConfigMgr->GetOption<uint32>("GuildGarden.PetOneIn", 3000);
+        _petOneIn = sConfigMgr->GetOption<uint32>("GuildGarden.PetOneIn", 2000);
+        _petOneInPondShaded = sConfigMgr->GetOption<uint32>("GuildGarden.PetOneIn.PondShaded", 400);
         _fertiliseKit = sConfigMgr->GetOption<uint32>("GuildGarden.FertiliseKit", 53);
         _wetDelayMs = sConfigMgr->GetOption<uint32>("GuildGarden.WetMoundDelayMs", 500);
         _ranks[PERM_EXPAND] = sConfigMgr->GetOption<uint32>("GuildGarden.Rank.Expand", 0);
@@ -1541,8 +1542,11 @@ namespace GuildGarden
                 if (roll_chance_f(_sapChance))
                     add(ITEM_GARDEN_SAP, 1, 1);
 
-                // A very rare pet the harvester doesn't know yet, by the kind of bed
-                if (_petOneIn && urand(1, _petOneIn) == 1)
+                // A very rare pet the harvester doesn't know yet, by the kind of bed. Pond and
+                // shaded beds have two plots each, so they roll at their own chance.
+                uint8 bedType = GetBedType(_plotTemplates[obj->second.second].bed);
+                uint32 petOneIn = bedType == BED_POND || bedType == BED_SHADED ? _petOneInPondShaded : _petOneIn;
+                if (petOneIn && urand(1, petOneIn) == 1)
                 {
                     static std::array<std::pair<uint32, uint32>, 5> const normalPets = { { { 33154, 42609 }, { 44810, 61773 }, { 44794, 61725 }, { 44965, 62491 }, { 44984, 62562 } } };
                     static std::array<std::pair<uint32, uint32>, 2> const pondPets = { { { 11026, 10704 }, { 11027, 10703 } } };
@@ -1555,7 +1559,7 @@ namespace GuildGarden
                             if (!player->HasSpell(spell) && !player->HasItemCount(item, 1, true))
                                 pets.push_back(item);
                     };
-                    switch (GetBedType(_plotTemplates[obj->second.second].bed))
+                    switch (bedType)
                     {
                         case BED_POND:   collect(pondPets); break;
                         case BED_SHADED: collect(shadedPets); break;
