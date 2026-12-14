@@ -1,14 +1,12 @@
-# Guild Garden 0.4.13
+# Guild Garden 1.0.0
 
 <div align="center">
 
 ![AzerothCore](https://img.shields.io/badge/AzerothCore-WotLK%203.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-0.4.13-green)](https://github.com/EvilTactician/mod-guild-garden)
+[![Version](https://img.shields.io/badge/Version-1.0.0-green)](https://github.com/EvilTactician/mod-guild-garden)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
-
-> **Work in progress.** Not ready for a production server until it is properly released. Expect changes.
 
 An [AzerothCore](https://www.azerothcore.org/) (WotLK 3.3.5a) module that gives every guild with a
 guild house a herb garden. Guild members plant seeds in beds of plots, water them and harvest the
