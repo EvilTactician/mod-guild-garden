@@ -81,6 +81,17 @@ grown herbs, trading travel for time and tending without replacing open-world ga
   installed, the bot prices a seed at a share of the herb it grows (20% by default, set in its
   `.conf`) and never lists garden items itself, so the garden's goods come from players.
 
+## Screenshots
+
+<img width="1831" height="1214" alt="The guild garden" src="screenshots/garden.png" />
+<details>
+<summary>Click for more screenshots</summary>
+  <img width="1145" height="954" alt="Seed Splicing in Retail Professions" src="screenshots/splicing.png" />
+  <img width="1149" height="958" alt="The Gardening card" src="screenshots/gardening-card.png" />
+  <img width="735" height="851" alt="Planting a bed" src="screenshots/plant-menu.png" /><img width="536" height="772" alt="The Guild Botanist" src="screenshots/botanist.png" />
+
+</details>
+
 ## Requirements
 
 - [mod-guildhouse](https://github.com/EvilTactician/mod-guildhouse): the guild house, its location and phase.
