@@ -120,12 +120,6 @@ Put the new patch in each client's `Data/enUS` folder, named so it loads after y
 patches. Packing needs [StormLib](https://github.com/ladislav-zezula/StormLib); point `STORMLIB` at
 `libstorm`.
 
-Some client mods also carry a `Spell.dbc` in a patch in `Data/` (Project Reforged's `patch-P`, for
-example). A patch in `Data/` loads after those in `Data/enUS`, so it replaces the garden's spells
-whole. Merge the two instead: start from the garden's `Spell.dbc`, copy over only the fields the
-mod changes from the original (Reforged changes the visual of 37 spells and nothing else), and put
-the result in a `Data/` patch that sorts after the mod's (`patch-Z`, say). Rebuild it whenever
-either side changes.
 
 ## GM commands
 
