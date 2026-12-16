@@ -120,7 +120,6 @@ Put the new patch in each client's `Data/enUS` folder, named so it loads after y
 patches. Packing needs [StormLib](https://github.com/ladislav-zezula/StormLib); point `STORMLIB` at
 `libstorm`.
 
-
 ## GM commands
 
 | Command | What it does |
