@@ -29,6 +29,7 @@
 #include "Player.h"
 #include "Random.h"
 #include "ScriptedGossip.h"
+#include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "TemporarySummon.h"
 #include "WorldPacket.h"
